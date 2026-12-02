@@ -4,6 +4,10 @@ All notable changes to fixlock. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+_No changes yet._
+
+## [0.12.0] - 2026-12-02
+
 ### Added
 
 - **Shell commands are checked too.** Claude Code's hook now judges the agent's shell commands as well as its edits, and Cursor's and Windsurf's shell hooks do more than before. A command that writes a locked file (`sed -i`, `>`, `tee`, `cp`/`mv`/`rm`, `git checkout <old> -- file`, `git revert` of the fix, a script one-liner) asks or is refused. Unlocking, `--no-verify`, `git commit -n`, `core.hooksPath`, deleting the git hooks, or writing the developer's OK file are refused. Existing Claude Code setups: run `fixlock setup claude` again to check shell commands.
