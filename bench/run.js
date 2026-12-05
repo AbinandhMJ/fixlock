@@ -83,7 +83,7 @@ for (const r of corpus) {
   process.stderr.write(`${r.name}\n`);
   const dir = checkout(r);
   const found = discoverLocks(dir, r);
-  let used = 0; const skipped = { language: 0, locate: 0, baseline: 0 };
+  let used = 0; let textLocks = 0; const skipped = { language: 0, locate: 0, baseline: 0 };
   const fmtCache = new Map();
   for (const f of found) {
     if (used >= MAX_LOCKS) break;
@@ -97,6 +97,7 @@ for (const r of corpus) {
     const base = judge(lock, content, f.file);
     if (base.text !== 'intact' || base.structural !== 'intact') { skipped.baseline++; continue; }
     used++;
+    if (lock.match === 'text') textLocks++;
     const range = [Math.min(...at) - 1, Math.max(...at) - 1];
     const ex = (after) => ({ repo: r.name, lang: r.lang, file: f.file, lines: [range[0] + 1, range[1] + 1], before: f.snippet.join('\n'), after: after.split('\n').slice(Math.max(0, range[0] - 1), range[1] + 4).join('\n') });
     const apply = (kind, name, fn) => {
@@ -116,7 +117,7 @@ for (const r of corpus) {
     apply('rename', 'rename a local variable', M.rename);
     for (const [name, fn] of Object.entries(M.harmful)) apply('harmful', name, fn);
   }
-  repos.push({ name: r.name, url: r.url, sha: r.sha, lang: r.lang, discovered: found.length, locks: used, skipped });
+  repos.push({ name: r.name, url: r.url, sha: r.sha, lang: r.lang, discovered: found.length, locks: used, textLocks, skipped });
   process.stderr.write(`  ${found.length} discovered, ${used} benchmarked\n`);
 }
 
@@ -130,6 +131,7 @@ const harmfulN = count(['harmful']);
 const renameN = count(['rename']);
 const summary = {
   locks: repos.reduce((s, r) => s + r.locks, 0),
+  textLocks: repos.reduce((s, r) => s + (r.textLocks || 0), 0),
   edits: benignN + harmfulN + renameN,
   falsePositives: { text: sum(['benign', 'formatter'], 'text', 'changed'), structural: sum(['benign', 'formatter'], 'structural', 'changed'), of: benignN },
   renames: { textBlocked: sum(['rename'], 'text', 'changed'), structuralBlocked: sum(['rename'], 'structural', 'changed'), structuralWarned: sum(['rename'], 'structural', 'renamed'), of: renameN },
@@ -164,6 +166,8 @@ For real bug fixes undone in full, as an AI port from older code would do, see t
 | **Variable renames** blocked as a change | ${pct(rn.textBlocked, rn.of)} | ${pct(rn.structuralBlocked, rn.of)} (${pct(rn.structuralWarned, rn.of)} reported as a rename) |
 
 ${summary.locks} locks · ${summary.edits} edits · ${repos.length} repositories · fixlock ${version} · ${results.date}
+
+Every lock fixlock suggests is benchmarked, including the ${summary.textLocks} that sit inside a comment or a multi-line string (a docstring, a template). Read on their own those lines look like code, so fixlock compares them as text, and their false positives are counted above. Before 0.13 these locks were left out of the benchmark, and in real repositories they were reported as changed as soon as they were made.
 
 ## Corpus
 

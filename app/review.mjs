@@ -56,7 +56,7 @@ export async function reviewPullRequest(gh, pr) {
     return cache.get(k);
   };
   const findings = [
-    ...await evaluate.lockFindings(cfg, reg, { read: at(headRepo, headSha), good: at(baseRepo, baseSha), renames, only }),
+    ...await evaluate.lockFindings(cfg, reg, { read: at(headRepo, headSha), good: at(baseRepo, baseSha), renames, only, touched: changes.filter((ch) => ch.status !== 'removed').map((ch) => ch.file) }),
     ...evaluate.pathFindings(cfg, changes),
   ];
 
@@ -85,10 +85,18 @@ export async function reviewPullRequest(gh, pr) {
 
   let approvers = new Set();
   if (evaluate.needingApproval(cfg, findings).length) approvers = evaluate.approvedBy(await gh.all(`/repos/${baseRepo}/pulls/${pr.number}/reviews`));
-  const blocked = evaluate.applyApprovals(cfg, findings, { approvers, author: pr.user && pr.user.login });
+  let blocked = evaluate.applyApprovals(cfg, findings, { approvers, author: pr.user && pr.user.login });
+  // Emergency override (off unless the base branch's settings turn it on): the label + a reason in the description.
+  if (blocked.length && fromBase && (cfg.override || {}).enabled) {
+    const ov = evaluate.applyOverride(cfg, findings, { labels: (pr.labels || []).map((l) => l.name || l), body: pr.body, author: pr.user && pr.user.login });
+    if (ov && ov.refused) findings.push({ kind: 'note', msg: ov.refused });
+    blocked = findings.filter((f) => f.status === 'blocked');
+  }
 
   const locks = findings.filter((f) => f.kind === 'lock');
+  const overridden = findings.find((f) => f.kind === 'override');
   const title = blocked.length ? `${blocked.length} ${blocked.every((f) => f.kind === 'lock') ? 'locked ' : ''}change(s) need approval`
+    : overridden ? `Emergency override: ${overridden.ids.length} locked change(s) passed without approval`
     : locks.length ? `${locks.length} locked change(s), all approved or warnings only`
     : findings.length ? 'Review notes' : `All ${reg.locks.length} locks intact`;
   return { conclusion: blocked.length ? 'failure' : 'success', title, summary: evaluate.toMarkdown(cfg, findings, pr.base.ref), findings };
@@ -111,7 +119,10 @@ export async function publish(gh, pr) {
     result = await reviewPullRequest(gh, pr);
   } catch (e) {
     console.error('fixlock review failed', e);
-    result = { conclusion: 'neutral', title: 'fixlock could not check this pull request', summary: `Error: ${String(e.message || e).slice(0, 500)}`, findings: [], error: true };
+    // onError in the base branch's settings: "allow" (default: a neutral check) or "block" (a failing one).
+    let block = false;
+    try { block = ((JSON.parse(await gh.file(repo, '.fixlock/config.json', pr.base.sha) || '{}').onError) === 'block'); } catch { /* unreadable: default */ }
+    result = { conclusion: block ? 'failure' : 'neutral', title: 'fixlock could not check this pull request', summary: `Error: ${String(e.message || e).slice(0, 500)}${block ? '\n\nThe check fails because `onError` is `"block"` in `.fixlock/config.json`.' : ''}`, findings: [], error: true };
   }
   await gh.post(`/repos/${repo}/check-runs`, {
     name: CHECK_NAME, head_sha: pr.head.sha, status: 'completed', conclusion: result.conclusion,

@@ -99,6 +99,16 @@ npx fixlock remove FIX-004
 
 Use this when a fix is genuinely no longer needed (the feature was removed, the code was replaced on purpose).
 
+## When a fix has to ship now
+
+Sometimes a locked fix has to change tonight and nobody who can approve it is reachable. Turn on the [emergency override](configuration.md) ahead of time, on the main branch:
+
+```json
+"override": { "enabled": true, "who": "leads" }
+```
+
+Then a PR with the `fixlock-override` label and a line `fixlock-override: <why>` in its description passes. Everyone can see it: the PR comment starts with who used it and why, and your Slack or Teams alert says so. Afterwards, the lock's owner reviews the change and relocks or restores the fix.
+
 ## Releases and the changelog
 
 `CHANGELOG.md` is kept up to date from locks and commit messages. At release time:

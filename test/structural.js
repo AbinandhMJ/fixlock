@@ -104,6 +104,45 @@ ok(L.verifyLock(legacy, SIB.replace('field == null ||', 'field != null ||'), { b
 // 5. Ruby regex literals: "#" inside a regex isn't a comment
 ok(S.verify(['if ct.scan(/#{TOKEN}boundary/i).size > 1'], 'x = 1\nif ct.scan(/#{TOKEN}boundary/i).size > 2\n', 'p.rb').status === 'changed', 'ruby: a change after a # inside a regex literal is caught');
 
+/* ---------------- a new lock is intact in the file it was taken from ---------------- */
+// Lines read alone can tokenize differently than in their file. A lock must never be reported changed
+// straight after it is made (seen with one-line locks in a TypeScript UI: object keys, nested templates).
+{
+  const TPL = 'const a = `x ${n > 1 ? `${n} items` : \'one\'} left`;\nconst b = 1;\nconst msg = `see ${`nested ${deep}`}`;\nfunction after() { return b + 1; }\n';
+  ok(S.verify(['function after() { return b + 1; }'], TPL, 'a.ts').status === 'intact', 'code after a nested template literal is still read as code');
+  ok(S.verify(['const b = 1;'], TPL.replace('const b = 1;', 'const b = 2;'), 'a.ts').status === 'changed', 'after a nested template, a real change is still caught');
+  ok(S.verify(['const a = `x ${n > 1 ? `${n} items` : \'one\'} left`;'], TPL.replace("'one'", "'none'"), 'a.ts').status === 'changed', 'a change inside a template expression is caught');
+  const OBJ = 'const opts = {\n  enabled: true,\n  maxLines: 40,\n};\ntype R = {\n  frames?: number; missed?: number\n};\n';
+  ok(S.verify(['  enabled: true,'], OBJ, 'o.ts').status === 'intact', 'an object key line locked on its own is intact');
+  ok(S.verify(['  enabled: true,'], OBJ.replace('enabled: true', 'enabled: false'), 'o.ts').status === 'changed', 'and changing its value is caught');
+  ok(S.verify(['  frames?: number; missed?: number'], OBJ, 'o.ts').status === 'intact', 'a type member line locked on its own is intact');
+  // Lines inside a multi-line string or a block comment: compared as text.
+  const DOC = '/**\n * Decide an edit: { deny: false } or { deny: true }.\n */\nconst y = `line one\nreturn x;\n`;\n';
+  for (const line of [' * Decide an edit: { deny: false } or { deny: true }.', 'return x;']) {
+    const lock = L.withCopies({ file: 'd.js', snippet: [line] }, DOC);
+    ok(lock.match === 'text' && L.verifyLock(lock, DOC).status === 'intact', `a line inside a comment/string is locked as text and intact: ${line.trim()}`);
+    ok(L.verifyLock(lock, DOC.replace(line, line + ' changed')).status === 'changed', `and editing it is caught: ${line.trim()}`);
+  }
+  const plain = L.withCopies({ file: 'o.ts', snippet: ['  enabled: true,'] }, OBJ);
+  ok(plain.match === undefined, 'ordinary code keeps the structural engine');
+  // Older locks (no "match" recorded) on such lines: rescued with the known-good version of the file.
+  ok(L.textOnly({ file: 'd.js', snippet: ['return x;'] }, DOC) && !L.textOnly({ file: 'o.ts', snippet: ['  enabled: true,'] }, OBJ), 'textOnly tells older locks on string/comment lines apart');
+  // Every line of fixlock's own busiest files, locked alone or in short runs, is intact in its file.
+  let bad = 0; let total = 0;
+  for (const f of ['src/agenthooks.js', 'src/alerts.js', 'src/autolock.js']) {
+    const content = fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); const lines = content.split('\n');
+    for (let n = 0; n < lines.length; n++) {
+      for (const len of [1, 2, 3]) {
+        const snippet = lines.slice(n, n + len).filter((l) => !L.trivial(l));
+        if (!snippet.length) continue;
+        const lock = L.withCopies({ file: f, snippet }, content); total++;
+        if (L.verifyLock(lock, content, { file: f }).status !== 'intact') bad++;
+      }
+    }
+  }
+  ok(bad === 0, `every new lock in real source files is intact where it was made (${total} locks)`, `${bad} reported changed`);
+}
+
 /* ---------------- CLI: fixlock check in a real repo ---------------- */
 const CLI = path.join(__dirname, '..', 'bin', 'fixlock.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fixlock-structural-'));

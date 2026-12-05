@@ -9,9 +9,10 @@
 //                       "approved" it was approved      "satisfied" its linked test vouched for it
 //                       "test-failed" a lock's test fails        "ai-broken" the AI review says the fix looks broken
 //                       "merged-blocked" a PR was merged while still blocked
+//                       "overridden" a locked change passed by the emergency override
 // Each PR alerts once per change of state: the state is kept, hidden, in the fixlock PR comment.
 const STATE_RE = /<!-- fixlock-state (\{[\s\S]*?\}) -->/;
-const DEFAULT_ON = ['blocked', 'approved', 'test-failed', 'ai-broken', 'merged-blocked'];
+const DEFAULT_ON = ['blocked', 'approved', 'test-failed', 'ai-broken', 'merged-blocked', 'overridden'];
 
 const keyOf = (f) => (f.kind === 'rule' ? `rule:${f.rule.name || f.rule.paths.join(',')}` : f.registry ? `${f.lock.id}:registry` : f.lock.id);
 
@@ -41,6 +42,7 @@ function events(findings, prev) {
     if (f.status === 'blocked' && was[k] !== 'blocked') out.push({ type: 'blocked', finding: f });
     if (f.status === 'approved' && was[k] === 'blocked') out.push({ type: 'approved', finding: f });
     if (f.status === 'satisfied' && was[k] !== 'satisfied') out.push({ type: 'satisfied', finding: f });
+    if (f.status === 'overridden' && was[k] !== 'overridden') out.push({ type: 'overridden', finding: f });
     if (f.test && f.test.status === 'failed' && was[`${k}#test`] !== 'failed') out.push({ type: 'test-failed', finding: f });
     if (f.judge && f.judge.verdict === 'broken' && was[`${k}#ai`] !== 'broken') out.push({ type: 'ai-broken', finding: f });
   }
@@ -50,6 +52,7 @@ function events(findings, prev) {
 const LABEL = {
   blocked: 'needs approval', approved: 'approved', satisfied: 'its test still passes',
   'test-failed': 'its test fails', 'ai-broken': 'AI review: the fix looks broken', 'merged-blocked': 'merged while blocked',
+  overridden: 'passed by an emergency override',
 };
 
 function lineFor(e, team) {
@@ -62,9 +65,10 @@ function lineFor(e, team) {
 
 /** One message for this run. pr: { url, title, number, author }. */
 function compose(evts, pr, team) {
-  const worst = evts.some((e) => e.type === 'merged-blocked') ? 'merged-blocked' : evts.some((e) => e.type === 'test-failed' || e.type === 'ai-broken') ? 'broken' : evts.some((e) => e.type === 'blocked') ? 'blocked' : 'ok';
+  const worst = evts.some((e) => e.type === 'merged-blocked') ? 'merged-blocked' : evts.some((e) => e.type === 'overridden') ? 'overridden' : evts.some((e) => e.type === 'test-failed' || e.type === 'ai-broken') ? 'broken' : evts.some((e) => e.type === 'blocked') ? 'blocked' : 'ok';
   const title = {
     'merged-blocked': `fixlock: ${pr.number ? `${pr.number} ` : ''}was merged while a locked fix still needed approval`,
+    overridden: `fixlock: ${pr.number ? `${pr.number} ` : ''}used the emergency override past a locked fix`,
     broken: `fixlock: ${pr.number ? `${pr.number} ` : ''}looks like it breaks a locked fix`,
     blocked: `fixlock: ${pr.number ? `${pr.number} ` : ''}changes a locked fix and needs approval`,
     ok: `fixlock: ${pr.number ? `${pr.number} ` : ''}locked changes cleared`,

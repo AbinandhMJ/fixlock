@@ -9,6 +9,7 @@
 //   quotes     characters that open strings (default " ' `)
 //   multiline  quotes whose strings may span lines (default `)
 //   triple     """ / ''' strings                      regex   JS-style /regex/ literals
+//   template   JS-style `text ${expr}` template literals (the expressions are read as code)
 //   indent     indentation is part of the logic (Python, YAML…) → indent/dedent tokens
 //   fold       case-insensitive language (SQL, Fortran…) → words compared in lower case
 //   hashSpace  "#" starts a comment only at line start or after whitespace (shells, YAML)
@@ -58,8 +59,8 @@ const TEMPLATE_COMMENTS = [['<!--', '-->'], ['{{!--', '--}}'], ['{{/*', '*/}}'],
 
 const LANGS = {
   // JavaScript family
-  js: { ...C, regex: true, files: ['.js', '.jsx', '.mjs', '.cjs', '.es6'], kw: kwFor('js') },
-  ts: { ...C, regex: true, files: ['.ts', '.tsx', '.mts', '.cts'], kw: kwFor('js', 'ts') },
+  js: { ...C, regex: true, template: true, files: ['.js', '.jsx', '.mjs', '.cjs', '.es6'], kw: kwFor('js') },
+  ts: { ...C, regex: true, template: true, files: ['.ts', '.tsx', '.mts', '.cts'], kw: kwFor('js', 'ts') },
   json: { ...C, files: ['.json', '.jsonc', '.json5', '.webmanifest', '.babelrc', '.eslintrc', '.prettierrc'], kw: words('true false null') },
   // C-style languages
   java: { ...C, triple: true, files: ['.java', '.jav'], kw: kwFor('java') },

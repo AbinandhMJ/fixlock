@@ -89,6 +89,17 @@ fixlock relock FIX-001 --lines 40-46 -m "guard moved into validate()"
 
 Without `--lines`, fixlock takes the lines between the first and last locked lines it can still find. If none are left, or they're now far apart, it asks for `--lines`. The old lines are kept in the lock's `history`.
 
+### Code moved to another file
+
+A refactor that moves a fix into another file doesn't lose its lock. When a PR removes a locked fix from its file and the same code turns up, unchanged, in another file the PR adds or edits, the check says so: *Moved, unchanged, to `src/money/guard.js` (lines 2-3)*, not *Removed*. The owner approves it as usual (or set [`matching.moves`](configuration.md) to `warn`), and the lock follows the code:
+
+```bash
+fixlock relock FIX-001                         # finds the code in its new file
+fixlock relock FIX-001 --file src/money/b.js   # when the same code is in several files
+```
+
+The lock's `history` keeps the file it came from. A fix that is moved and edited is reported as a change, like any other edit.
+
 ### Hand locks over
 
 ```bash

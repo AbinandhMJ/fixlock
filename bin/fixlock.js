@@ -77,4 +77,11 @@ if (!sub || ['help', '--help', '-h'].includes(sub) || !cmd[name]) {
 }
 Promise.resolve()
   .then(() => cmd[name](args))
-  .catch((e) => { console.error(`fixlock: ${e.message}`); process.exitCode = 2; });
+  .catch((e) => {
+    console.error(`fixlock: ${e.message}`);
+    // `onError: "allow"` in the base branch's settings: a check that can't run doesn't fail the PR.
+    if (name === 'check' && !args.staged && require('../src/failmode').onErrorAllows(args)) {
+      console.error('fixlock: the check could not run, and onError is "allow" in .fixlock/config.json, so it passes. Fix the error above.');
+      process.exitCode = 0;
+    } else process.exitCode = 2;
+  });
