@@ -70,7 +70,7 @@ Every case, with its locks and verdicts, is in [`bench/regression/results.json`]
 3. The **control** adds comments and blank lines inside the fixed code and changes nothing else.
 4. fixlock locks the fix's code as it is at the pinned commit (every block `discover` suggests for that fix in that file), then judges the regression and the control.
 
-Cases are chosen without asking fixlock anything, so the selection can't favour it. Reproduce with `node bench/regression/run.js` (needs git and network for the first fetch; about 150 seconds).
+Cases are chosen without asking fixlock anything, so the selection can't favour it. Reproduce with `node bench/regression/run.js` (needs git and network for the first fetch; about 130 seconds).
 
 ### Limits
 

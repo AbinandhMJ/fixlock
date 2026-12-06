@@ -220,7 +220,7 @@ function toMarkdown(cfg, findings, base) {
       continue;
     }
     const label = { blocked: 'Needs approval', approved: 'Approved', warn: 'Changed', satisfied: 'Test passes', overridden: 'Overridden' }[f.status];
-    md += `- **${label}: ${f.lock.id}** ${f.lock.title} (${f.lock.type}) — \`${f.file}\`\n`;
+    md += `- **${label}: ${f.lock.id}** ${f.lock.title} (${f.lock.type}) — ${f.lock.symbol ? `\`${f.lock.symbol}\` in ` : ''}\`${f.file}\`\n`;
     if (f.lock.reason && f.lock.reason !== f.lock.title) md += `  - Why it exists: ${f.lock.reason}\n`;
     if (f.indirect) md += `  - The locked lines are unchanged, but other changes in \`${f.file}\` make its test fail: the fix looks switched off.\n`;
     if (f.registry) md += `  - ${f.registry === 'removed' ? 'This PR removes the lock itself' : `This PR changes the lock itself (${f.fields.map((x) => '`' + x + '`').join(', ')})`}, so the locked code would be unprotected after the merge.\n`;

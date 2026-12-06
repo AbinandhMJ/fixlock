@@ -119,6 +119,9 @@ git commit -m "fix(ENG-15): handle null customer in invoice total"
 npx fixlock mark src/app/core/utils/date.util.ts 3-4 \
   -m "SAP B1 rejects ISO timestamps for DocDate" --title "SAP date format" --issue linear:ENG-12
 
+# a whole function, method or class
+npx fixlock mark src/cart.js --symbol Cart.checkout -m "Unverified users could check out"
+
 # can I change this line?
 npx fixlock why src/app/core/utils/date.util.ts:3
 ```

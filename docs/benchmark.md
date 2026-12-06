@@ -12,13 +12,13 @@ For real bug fixes undone in full, as an AI port from older code would do, see t
 
 | | Text matching (≤ 0.5) | Structural matching (0.6+) |
 |---|---|---|
-| **False positives**: harmless edits flagged as a change | **54.8%** (1560 of 2846) | **0.7%** (19 of 2846) |
-| **Detection**: harmful edits caught | 92.3% (1652 of 1790) | **99.9%** (1789 of 1790) |
-| **Variable renames** blocked as a change | 100.0% | 12.9% (87.1% reported as a rename) |
+| **False positives**: harmless edits flagged as a change | **54.8%** (1561 of 2849) | **0.8%** (22 of 2849) |
+| **Detection**: harmful edits caught | 92.3% (1651 of 1789) | **99.9%** (1788 of 1789) |
+| **Variable renames** blocked as a change | 100.0% | 13.1% (86.9% reported as a rename) |
 
-794 locks · 5172 edits · 11 repositories · fixlock 0.12.0+4049b4c · 2026-12-05
+794 locks · 5173 edits · 11 repositories · fixlock 0.12.0+05db0e4 · 2026-12-06
 
-Every lock fixlock suggests is benchmarked, including the 64 that sit inside a comment or a multi-line string (a docstring, a template). Read on their own those lines look like code, so fixlock compares them as text, and their false positives are counted above. Before 0.13 these locks were left out of the benchmark, and in real repositories they were reported as changed as soon as they were made.
+Every lock fixlock suggests is benchmarked, including the 65 that sit inside a comment or a multi-line string (a docstring, a template). Read on their own those lines look like code, so fixlock compares them as text, and their false positives are counted above. Before 0.13 these locks were left out of the benchmark, and in real repositories they were reported as changed as soon as they were made.
 
 ## Corpus
 
@@ -42,10 +42,10 @@ Locks are the past fixes `fixlock discover` suggests for each repository (score 
 
 | Edit | Languages | Edits | Text flags | Structural flags |
 |---|---|---|---|---|
-| add comments | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 738 | 89.8% | 1.1% |
-| reindent | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 696 | 0.0% | 0.0% |
-| wrap long line | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 498 | 92.0% | 1.0% |
-| blank lines | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 294 | 0.0% | 0.0% |
+| add comments | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 739 | 89.9% | 1.4% |
+| reindent | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 697 | 0.0% | 0.0% |
+| wrap long line | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 498 | 92.0% | 1.2% |
+| blank lines | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 295 | 0.0% | 0.0% |
 | drop semicolons | C#, Java, JavaScript, PHP, Rust, TypeScript | 249 | 91.6% | 0.8% |
 | prettier (narrow, single quotes, no semicolons) | JavaScript, TypeScript | 114 | 79.8% | 2.6% |
 | prettier (wide, double quotes) | JavaScript, TypeScript | 114 | 50.0% | 0.0% |
@@ -58,12 +58,12 @@ Locks are the past fixes `fixlock discover` suggests for each repository (score 
 
 | Edit | Languages | Edits | Text catches | Structural catches |
 |---|---|---|---|---|
-| delete a line | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 634 | 91.2% | 99.8% |
-| change field | C#, Go, Java, JavaScript, Kotlin, Python, Ruby, Rust, Swift, TypeScript | 289 | 92.4% | 100.0% |
+| delete a line | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 635 | 91.2% | 99.8% |
+| change field | C#, Go, Java, JavaScript, Kotlin, Python, Ruby, Rust, Swift, TypeScript | 288 | 92.4% | 100.0% |
 | change string | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 238 | 94.5% | 100.0% |
 | flip comparison | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 229 | 92.1% | 100.0% |
 | swap and/or | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 155 | 94.8% | 100.0% |
-| drop negation | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 141 | 90.8% | 100.0% |
+| drop negation | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 140 | 90.7% | 100.0% |
 | change number | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 104 | 92.3% | 100.0% |
 
 ## Renames
@@ -72,7 +72,7 @@ Renaming a local variable everywhere in the file keeps the logic but can hide a 
 
 | Edit | Languages | Edits | Text: blocked | Structural: blocked | Structural: reported as rename |
 |---|---|---|---|---|---|
-| rename a local variable | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 536 | 100.0% | 12.9% | 87.1% |
+| rename a local variable | C#, Go, Java, JavaScript, Kotlin, PHP, Python, Ruby, Rust, Swift, TypeScript | 535 | 100.0% | 13.1% | 86.9% |
 
 ## Where structural matching gets it wrong
 
@@ -103,7 +103,7 @@ Full details for every case are in [`bench/results.json`](https://github.com/Abi
    - **Harmful**: flip a comparison, swap `&&`/`||` (`and`/`or`), drop a negation, change a number, change a string, read a different field, delete the main line of the fix.
 3. Both matchers judge the edited file. A harmless edit judged *changed* is a false positive. A harmful edit judged anything but *changed* is a miss.
 
-Reproduce: `node bench/run.js` (needs git, network for the first fetch, and optionally prettier, black and gofmt on PATH). Runs in about 160 seconds.
+Reproduce: `node bench/run.js` (needs git, network for the first fetch, and optionally prettier, black and gofmt on PATH). Runs in about 170 seconds.
 
 ### Limits
 
