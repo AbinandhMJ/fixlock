@@ -159,6 +159,17 @@ function cmdRemove(args) {
 }
 
 /** fixlock why <file>[:line] — what is locked here and who owns it. */
+/** A regular file's text, read through one handle (so it can't change between the check and the read); null if not a file or over 2 MB. */
+function readSmallFile(p) {
+  let fd;
+  try {
+    fd = fs.openSync(p, 'r');
+    const st = fs.fstatSync(fd);
+    if (!st.isFile() || st.size > 2 * 1024 * 1024) return null;
+    return fs.readFileSync(fd, 'utf8');
+  } catch { return null; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* closed */ } }
+}
+
 /* ---------------- test-linked locks ---------------- */
 const isoDate = (d) => {
   const m = /^\d{4}-\d{2}-\d{2}$/.exec(String(d || '').trim());
@@ -250,10 +261,9 @@ function cmdRelock(args) {
       for (const file of names) {
         if (file === lock.file || hits.length > 1) continue;
         if (!args.file && (fam ? require('./structural').family(file) !== fam : path.extname(file) !== ext)) continue;
-        const p = path.join(root, file);
-        let st; try { st = fs.statSync(p); } catch { continue; }
-        if (!st.isFile() || st.size > 2 * 1024 * 1024) continue;
-        const at = L.findElsewhere(lock, [{ file, content: fs.readFileSync(p, 'utf8') }], { mode });
+        const text = readSmallFile(path.join(root, file));
+        if (text === null) continue;
+        const at = L.findElsewhere(lock, [{ file, content: text }], { mode });
         if (at) hits.push(at);
       }
       if (hits.length === 1) {
