@@ -22,7 +22,11 @@ function stateOf(findings) {
   for (const f of findings.filter((x) => x.kind === 'lock' || x.kind === 'rule')) {
     s[keyOf(f)] = f.status;
     if (f.test) s[`${keyOf(f)}#test`] = f.test.status;
-    if (f.judge) s[`${keyOf(f)}#ai`] = f.judge.verdict;
+    if (f.judge) {
+      s[`${keyOf(f)}#ai`] = f.judge.verdict;
+      // so the next run (a re-push, a second CI run) can reuse the AI review instead of paying for it again
+      if (f.judgeKey && f.judge.verdict !== 'error') { s[`${keyOf(f)}#aik`] = f.judgeKey; s[`${keyOf(f)}#aie`] = String(f.judge.explanation || '').slice(0, 300); }
+    }
   }
   return s;
 }

@@ -97,11 +97,11 @@ const server = http.createServer((req, res) => {
     ok(mark.code === 0 && /FIX-001 locked/.test(mark.out), 'fix locked', mark.out);
     ok(linearCalls.some((c) => c.variables && c.variables.s === 's-done'), 'Linear issue moved to Done', JSON.stringify(linearCalls));
     ok(/abinandhmj/.test(fs.readFileSync(path.join(app, '.github/CODEOWNERS'), 'utf8')), 'CODEOWNERS lists the owner');
-    ok(/FIX-001\*\* SAP date format/.test(fs.readFileSync(path.join(app, 'CLAUDE.md'), 'utf8')), 'CLAUDE.md synced');
+    ok(new RegExp(`Locked files \\(1 lock;[^\\n]*\`${FILE}\``).test(fs.readFileSync(path.join(app, 'CLAUDE.md'), 'utf8')) && !/Must keep/.test(fs.readFileSync(path.join(app, 'CLAUDE.md'), 'utf8')), 'CLAUDE.md synced: the locked file is indexed, without every lock in full (tokens)');
     const read = (f) => { try { return fs.readFileSync(path.join(app, f), 'utf8'); } catch { return ''; } };
-    ok(/alwaysApply: true/.test(read('.cursor/rules/fixlock.mdc')) && /FIX-001/.test(read('.cursor/rules/fixlock.mdc')), 'Cursor rule (.mdc) generated');
-    ok(/FIX-001/.test(read('.github/copilot-instructions.md')), 'Copilot instructions generated');
-    ok(/FIX-001/.test(read('AGENTS.md')) && /FIX-001/.test(read('CONVENTIONS.md')) && /read: CONVENTIONS.md/.test(read('.aider.conf.yml')), 'Codex AGENTS.md + Aider CONVENTIONS.md generated');
+    ok(/alwaysApply: true/.test(read('.cursor/rules/fixlock.mdc')) && read('.cursor/rules/fixlock.mdc').includes(FILE), 'Cursor rule (.mdc) generated');
+    ok(read('.github/copilot-instructions.md').includes(FILE), 'Copilot instructions generated');
+    ok(read('AGENTS.md').includes(FILE) && read('CONVENTIONS.md').includes(FILE) && /read: CONVENTIONS.md/.test(read('.aider.conf.yml')), 'Codex AGENTS.md + Aider CONVENTIONS.md generated');
     ok(/fixlock check/.test(read('.github/pull_request_template.md')), 'PR template generated');
     ok(/## \[Unreleased\][\s\S]*### Fixed[\s\S]*SAP date format \(FIX-001, @abinandhmj, linear:ENG-12\)/.test(read('CHANGELOG.md')), 'CHANGELOG Unreleased lists the fix', read('CHANGELOG.md'));
     git('add', '.'); git('commit', '-qm', 'fix: SAP date format'); git('push', '-q', 'origin', 'HEAD:main');
@@ -123,7 +123,7 @@ const server = http.createServer((req, res) => {
     const tools = await cli(['tools'], { env: { FIXLOCK_HOME: fakeHome } });
     ok(/extension: saoudrizwan\.claude-dev/.test(tools.out) && /extension: openai\.chatgpt/.test(tools.out) && /tools add[^\n]*cline/.test(tools.out), 'detects Cline + Codex from VS Code extensions and suggests enabling', tools.out);
     const add = await cli(['tools', 'add', 'cline']);
-    ok(add.code === 0 && /FIX-001/.test(read('.clinerules/fixlock.md')), '`tools add cline` writes .clinerules/fixlock.md', add.out);
+    ok(add.code === 0 && read('.clinerules/fixlock.md').includes(FILE), '`tools add cline` writes .clinerules/fixlock.md', add.out);
     git('add', '.'); git('commit', '-qm', 'chore: enable cline'); git('push', '-q', 'origin', 'HEAD:main');
 
     // 2d. auto-lock from a fix commit
@@ -183,7 +183,7 @@ const server = http.createServer((req, res) => {
     const settings2 = JSON.parse(read('.claude/settings.json'));
     ok(settings2.permissions.deny.includes('Edit(.claude/settings.json)'), 'AI cannot edit the hook settings to switch it off');
     const rules = read('AGENTS.md');
-    ok(/Never rewrite, delete or replace code that already works without telling the developer first/.test(rules), 'every AI rules file says: never rewrite working code without telling the developer');
+    ok(/Don't rewrite, delete or "simplify" working code without telling the developer/.test(rules), 'every AI rules file says: never rewrite working code without telling the developer');
 
     cfg.policies.bug.onEdit = 'block';
     fs.writeFileSync(path.join(app, '.fixlock/config.json'), JSON.stringify(cfg, null, 2));

@@ -1,0 +1,302 @@
+{
+  "date": "2026-12-09",
+  "commitsPerRepo": 150,
+  "total": {
+    "commits": 1650,
+    "warned": 128,
+    "locks": 1663
+  },
+  "rows": [
+    {
+      "name": "express",
+      "locks": 46,
+      "commits": 150,
+      "rewroteFunctions": 23,
+      "warned": 0,
+      "warnings": 0,
+      "examples": []
+    },
+    {
+      "name": "ky",
+      "locks": 170,
+      "commits": 150,
+      "rewroteFunctions": 117,
+      "warned": 36,
+      "warnings": 51,
+      "examples": [
+        {
+          "commit": "a5ed57b",
+          "lock": "source/core/Ky.ts",
+          "calls": [
+            "calculateRetryDelay() in source/core/Ky.ts"
+          ]
+        },
+        {
+          "commit": "7f0137d",
+          "lock": "source/core/Ky.ts",
+          "calls": [
+            "calculateRetryDelay() in source/core/Ky.ts"
+          ]
+        },
+        {
+          "commit": "13c8da5",
+          "lock": "source/core/Ky.ts",
+          "calls": [
+            "calculateRetryDelay() in source/core/Ky.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "requests",
+      "locks": 61,
+      "commits": 150,
+      "rewroteFunctions": 34,
+      "warned": 1,
+      "warnings": 7,
+      "examples": [
+        {
+          "commit": "561e4b6",
+          "lock": "src/requests/adapters.py",
+          "calls": [
+            "isinstance() in src/requests/structures.py"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cobra",
+      "locks": 135,
+      "commits": 150,
+      "rewroteFunctions": 59,
+      "warned": 22,
+      "warnings": 90,
+      "examples": [
+        {
+          "commit": "61968e8",
+          "lock": "fish_completions.go",
+          "calls": [
+            "genFishComp() in fish_completions.go"
+          ]
+        },
+        {
+          "commit": "51d6751",
+          "lock": "completions.go",
+          "calls": [
+            "ParseFlags() in command.go"
+          ]
+        },
+        {
+          "commit": "4af7b64",
+          "lock": "doc/rest_docs.go",
+          "calls": [
+            "hasSeeAlso() in doc/md_docs.go"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "gson",
+      "locks": 167,
+      "commits": 150,
+      "rewroteFunctions": 59,
+      "warned": 11,
+      "warnings": 25,
+      "examples": [
+        {
+          "commit": "881d2b5",
+          "lock": "gson/src/main/java/com/google/gson/internal/bind/TreeTypeAdapter.java",
+          "calls": [
+            "getDelegateAdapter() in gson/src/main/java/com/google/gson/Gson.java"
+          ]
+        },
+        {
+          "commit": "15ca736",
+          "lock": "gson/src/main/java/com/google/gson/JsonPrimitive.java",
+          "calls": [
+            "hashOfDoubleValue() in gson/src/main/java/com/google/gson/JsonPrimitive.java"
+          ]
+        },
+        {
+          "commit": "ed99017",
+          "lock": "gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java",
+          "calls": [
+            "nextLong() in gson/src/main/java/com/google/gson/stream/JsonReader.java"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "okhttp",
+      "locks": 143,
+      "commits": 150,
+      "rewroteFunctions": 36,
+      "warned": 9,
+      "warnings": 16,
+      "examples": [
+        {
+          "commit": "25e213c",
+          "lock": "okhttp-dnsoverhttps/src/main/kotlin/okhttp3/dnsoverhttps/internal/-DnsOverHttpsQuery.kt",
+          "calls": [
+            "Throws() in okhttp-dnsoverhttps/src/main/kotlin/okhttp3/dnsoverhttps/DnsOverHttps.kt"
+          ]
+        },
+        {
+          "commit": "9926082",
+          "lock": "okhttp-dnsoverhttps/src/main/kotlin/okhttp3/dnsoverhttps/internal/-DnsOverHttpsQuery.kt",
+          "calls": [
+            "contentLength() in okhttp-dnsoverhttps/src/main/kotlin/okhttp3/dnsoverhttps/internal/-DnsOverHttpsQuery.kt"
+          ]
+        },
+        {
+          "commit": "fb582e9",
+          "lock": "okhttp-dnsoverhttps/src/main/kotlin/okhttp3/dnsoverhttps/DnsOverHttps.kt",
+          "calls": [
+            "UnknownHostException() in okhttp/src/commonJvmAndroid/kotlin/okhttp3/Dns.kt"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ripgrep",
+      "locks": 74,
+      "commits": 150,
+      "rewroteFunctions": 46,
+      "warned": 5,
+      "warnings": 9,
+      "examples": [
+        {
+          "commit": "cff2849",
+          "lock": "crates/regex/src/literal.rs",
+          "calls": [
+            "I() in crates/index/src/literal.rs"
+          ]
+        },
+        {
+          "commit": "b621e65",
+          "lock": "crates/ignore/src/walk.rs",
+          "calls": [
+            "build_parallel() in crates/ignore/src/walk.rs"
+          ]
+        },
+        {
+          "commit": "43e2f08",
+          "lock": "crates/ignore/src/dir.rs",
+          "calls": [
+            "add_child() in crates/ignore/src/dir.rs"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "rack",
+      "locks": 128,
+      "commits": 150,
+      "rewroteFunctions": 61,
+      "warned": 1,
+      "warnings": 1,
+      "examples": [
+        {
+          "commit": "263c867",
+          "lock": "lib/rack/mock_request.rb",
+          "calls": [
+            "parse() in lib/rack/multipart/parser.rb"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "guzzle",
+      "locks": 277,
+      "commits": 150,
+      "rewroteFunctions": 104,
+      "warned": 25,
+      "warnings": 62,
+      "examples": [
+        {
+          "commit": "16a041c",
+          "lock": "src/Middleware.php",
+          "calls": [
+            "create() in src/Exception/RequestException.php"
+          ]
+        },
+        {
+          "commit": "ec36329",
+          "lock": "src/Handler/StreamHandler.php",
+          "calls": [
+            "createResource() in src/Handler/StreamHandler.php"
+          ]
+        },
+        {
+          "commit": "e3ec346",
+          "lock": "src/Handler/CurlMultiHandler.php",
+          "calls": [
+            "deferClose() in src/Handler/CurlMultiHandler.php"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Newtonsoft.Json",
+      "locks": 291,
+      "commits": 150,
+      "rewroteFunctions": 74,
+      "warned": 12,
+      "warnings": 66,
+      "examples": [
+        {
+          "commit": "142f5cb",
+          "lock": "Src/Newtonsoft.Json/Serialization/DefaultContractResolver.cs",
+          "calls": [
+            "CreateConstructorParameters() in Src/Newtonsoft.Json/Serialization/DefaultContractResolver.cs"
+          ]
+        },
+        {
+          "commit": "88e649b",
+          "lock": "Src/Newtonsoft.Json/Serialization/JsonSerializerInternalReader.cs",
+          "calls": [
+            "CoerceEmptyStringToNull() in Src/Newtonsoft.Json/Serialization/JsonSerializerInternalReader.cs"
+          ]
+        },
+        {
+          "commit": "09bb545",
+          "lock": "Src/Newtonsoft.Json/Converters/XmlNodeConverter.cs",
+          "calls": [
+            "ConvertTokenToXmlValue() in Src/Newtonsoft.Json/Converters/XmlNodeConverter.cs"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Alamofire",
+      "locks": 171,
+      "commits": 150,
+      "rewroteFunctions": 60,
+      "warned": 6,
+      "warnings": 13,
+      "examples": [
+        {
+          "commit": "9a0e640",
+          "lock": "Source/Core/SessionDelegate.swift",
+          "calls": [
+            "didGatherMetricsForTask() in Source/Core/SessionDelegate.swift"
+          ]
+        },
+        {
+          "commit": "c279eda",
+          "lock": "Source/Core/Request.swift",
+          "calls": [
+            "resume() in Source/Core/Request.swift"
+          ]
+        },
+        {
+          "commit": "ea6a94b",
+          "lock": "Source/Features/ServerTrustEvaluation.swift",
+          "calls": [
+            "performValidation() in Source/Features/ServerTrustEvaluation.swift"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -37,6 +37,8 @@ export default defineConfig({
         { text: 'Supported languages', link: '/languages' },
         { text: 'Accuracy benchmark', link: '/benchmark' },
         { text: 'Regression Bench', link: '/regression-bench' },
+        { text: 'Performance', link: '/performance' },
+        { text: 'Token usage', link: '/token-usage' },
         { text: 'Getting started', link: '/getting-started' },
         { text: 'Python, Go, Java, .NET…', link: '/any-language' },
       ] },

@@ -86,6 +86,14 @@ console.log(JSON.stringify({ verdict: t.includes('check_positive') ? 'preserved'
     ok(seen.url === '/v1/messages' && seen.headers['x-api-key'] === 'sk-test' && seen.headers['anthropic-version'] === '2023-06-01' && seen.body.model === 'claude-haiku-5-5' && /never charge zero/.test(seen.body.messages[0].content), 'calls the Messages API with the key, version and default model', JSON.stringify(seen && { url: seen.url, model: seen.body.model }));
     ok(/\*\*AI review: the fix looks broken\*\*/.test(fs.readFileSync(path.join(tmp, 'a.md'), 'utf8')), '"broken" stands out in the PR comment');
 
+    // The same question again: the answer is reused, nothing is sent
+    const before = seen;
+    seen = null;
+    r = await run(['check', '--base', 'main', '--judge'], { ANTHROPIC_API_KEY: 'sk-test', FIXLOCK_ANTHROPIC_URL: `http://127.0.0.1:${server.address().port}` });
+    ok(seen === null && /AI review: the fix looks broken/.test(r.stdout) && /1 answer\(s\) reused/.test(r.stdout), 'a second run on the same code reuses the answer (no request)', r.stdout);
+    seen = before;
+    fs.rmSync(path.join(repo, '.git', 'fixlock-ai-cache.json'), { force: true });
+
     // No key: says so, result unchanged
     r = await run(['check', '--base', 'main', '--judge']);
     ok(r.status === 1 && /AI review couldn't run \(set ANTHROPIC_API_KEY\)/.test(r.stdout), 'no key: the note says what to set, the result is unchanged', r.stdout);

@@ -596,7 +596,30 @@ async function cmdCheck(args) {
       ? (g.git(['diff', '--cached', '--name-only', '--diff-filter=AMR']) || '').split('\n').filter(Boolean)
       : g.changedFiles(base).filter((ch) => ch.status !== 'D').map((ch) => ch.file);
   } catch { /* no base */ }
-  findings.push(...await E.lockFindings(cfg, reg, { read, good, renames, touched }));
+  // Only locks in files this change touches can be broken by it: a lock in an untouched file is as it was on
+  // the base. (--all checks every lock, e.g. to find locks already broken on the base.)
+  let only = null;
+  if (!args.all) {
+    try {
+      only = new Set();
+      const add = (out) => { for (const l of (out || '').split('\n').filter(Boolean)) for (const f of l.split('\t').slice(1)) only.add(f); };
+      if (staged) add(g.git(['diff', '--cached', '--name-status', '-M']));
+      else {
+        for (const ch of g.changedFiles(base)) { only.add(ch.file); only.add(ch.from); }
+        add(g.git(['diff', '--name-status', '-M', 'HEAD'], { allowFail: true })); // uncommitted edits when run locally
+        add(g.git(['ls-files', '--others', '--exclude-standard'], { allowFail: true }).split('\n').map((f) => `?\t${f}`).join('\n'));
+      }
+    } catch { only = null; }
+  }
+  findings.push(...await E.lockFindings(cfg, reg, { read, good, renames, touched, only }));
+  // Locks that call a function this change rewrites, in another place (src/deps.js).
+  try {
+    const changes = staged
+      ? (g.git(['diff', '--cached', '--name-status', '-M']) || '').split('\n').filter(Boolean).map((l) => { const p = l.split('\t'); return { status: p[0][0], from: p[1], file: p[2] || p[1] }; })
+      : g.changedFiles(base);
+    const seen = new Set(findings.filter((f) => f.kind === 'lock').map((f) => f.lock.id));
+    findings.push(...await E.dependencyFindings(cfg, reg, { changes, readBase: good, readHead: read, skip: seen }));
+  } catch { /* no base */ }
 
   // Rules (policy as code): changes under a rule's paths need a lead's (or its approvers') approval;
   // "aiOnly" rules only count files changed by AI-written commits (author / Co-authored-by trailers).
@@ -683,8 +706,18 @@ async function cmdCheck(args) {
 
   // AI lock judgment: advice next to each changed lock that still needs a person. Never changes the result.
   if (!staged && (args.judge || (cfg.judge || {}).enabled)) {
-    const n = await require('./judge').judgeFindings(cfg, findings, read, L, { log: (id) => { if (!args.json) console.log(c.dim(`Asking the AI reviewer about ${id}...`)); } });
-    if (n && !args.json) console.log('');
+    // Reuse answers from the last run on this PR (its comment) or this clone (.git), when nothing changed.
+    let previous = pr ? pr.previous : null;
+    if (process.env.FIXLOCK_PREVIOUS_COMMENT) { try { previous = fs.readFileSync(process.env.FIXLOCK_PREVIOUS_COMMENT, 'utf8'); } catch { /* none */ } }
+    else if (!pr) { try { previous = gl ? await hostMod.previousBody(gl) : ((await githubPr()) || {}).previous; } catch { previous = null; } }
+    const cacheFile = (g.git(['rev-parse', '--git-path', 'fixlock-ai-cache.json'], { allowFail: true }) || '').trim();
+    const J = require('./judge');
+    const r = await J.judgeFindings(cfg, findings, read, L, {
+      good, cache: J.cacheFrom(alerts.readState(previous), cacheFile ? path.resolve(cacheFile) : null),
+      log: (id) => { if (!args.json) console.log(c.dim(`Asking the AI reviewer about ${id}...`)); },
+    });
+    const reused = findings.filter((f) => f.judge && f.judge.cached).length;
+    if (r.judged && !args.json) console.log(c.dim(`AI review: ${r.requests} request(s)${reused ? `, ${reused} answer(s) reused from the last run` : ''}.\n`));
   }
 
   // Tracker: reopen the linked issue for each blocked regression.
@@ -734,10 +767,11 @@ function report(cfg, reg, findings, { base, staged, appr, strict }) {
       continue;
     }
     const owner = team.handle(team.find(cfg, f.lock.owner)) || f.lock.owner;
-    const tag = { blocked: c.red('LOCKED'), approved: c.green('APPROVED'), warn: c.yellow('WARNING'), satisfied: c.green('TEST OK'), overridden: c.yellow('OVERRIDDEN') }[f.status];
+    const tag = f.deps && f.status === 'warn' ? c.yellow('DEPENDS') : { blocked: c.red('LOCKED'), approved: c.green('APPROVED'), warn: c.yellow('WARNING'), satisfied: c.green('TEST OK'), overridden: c.yellow('OVERRIDDEN') }[f.status];
     console.log(`${tag}  ${f.lock.id} "${f.lock.title}" (${f.lock.type}, owner ${owner}) — ${f.deleted ? 'file deleted: ' : ''}${f.lock.symbol ? `${f.lock.symbol} in ` : ''}${f.file}`);
     if (f.lock.reason && f.lock.reason !== f.lock.title) console.log(c.dim(`    why: ${f.lock.reason}`));
     if (f.note) console.log(c.dim(`    ${f.note}${f.registry ? ': the locked code would be unprotected after the merge' : ''}`));
+    if (f.deps) console.log(c.cyan(`    calls ${f.deps.map((d) => `${d.name}() in ${d.file}`).join(', ')}, which this change ${f.deps.every((d) => d.deleted) ? 'deletes' : 'rewrites'}: check the fix still holds`));
     if (f.movedTo) console.log(c.cyan(`    moved, unchanged, to ${f.movedTo.file}:${f.movedTo.lines[0]}-${f.movedTo.lines[1]}. Check it still runs there, then: fixlock relock ${f.lock.id}`));
     else for (const l of f.missing) console.log(c.dim(`    - ${l.trim()}`));
     if (f.copies) console.log(c.dim(`    this code appeared ${f.copies.expected} times in the file; only ${f.copies.found} identical copies are left`));

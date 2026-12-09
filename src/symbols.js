@@ -55,7 +55,7 @@ function declarations(toks, name, from = 0, to = toks.length) {
   const out = [];
   for (let i = from; i < to; i++) {
     const t = toks[i];
-    if (!isName(t) || t.v !== name) continue;
+    if (!isName(t) || (name === null ? t.k === 'kw' : t.v !== name)) continue;
     const prev = toks[i - 1]; const next = toks[i + 1];
     if (prev && prev.k === 'op' && (prev.v === '.' || prev.v === '->' || prev.v === '::') && !(toks[i - 2] && toks[i - 2].k === 'kw' && DEFINES.has(toks[i - 2].v))) {
       // obj.pay(…) is a call; `def self.pay` / `function Cart.pay` / `fn Type::pay` are definitions
@@ -184,4 +184,40 @@ function findSymbol(content, file, name) {
   return { start, end };
 }
 
-module.exports = { findSymbol };
+// Definitions that hold others (a class) rather than run (a function or method).
+const CONTAINERS = new Set(['class', 'interface', 'struct', 'enum', 'trait', 'impl', 'module', 'object', 'record', 'namespace', 'protocol', 'extension', 'union', 'defmodule', 'type']);
+
+/**
+ * Every function and method defined in a file: [{ name, start, end, body }], body being its tokens as one
+ * string (so formatting and comments don't count as a change). Classes and other containers are left out:
+ * they change whenever anything inside them does.
+ */
+function listSymbols(content, file) {
+  const t = tokens(content, file);
+  if (!t) return [];
+  const lines = content.split('\n');
+  const out = [];
+  for (const i of declarations(t.toks, null)) {
+    const prev = t.toks[i - 1];
+    if (prev && prev.k === 'kw' && CONTAINERS.has(prev.v)) continue;
+    const end = blockEnd(t.toks, i, lines, t.endKw);
+    if (end === -1) continue;
+    out.push({ name: t.toks[i].v, start: t.toks[i].line, end: t.toks[end].line, body: t.toks.slice(i, end + 1).map((x) => `${x.k === 'str' ? 's' : x.k[0]}${x.v}`).join('\u0001') });
+  }
+  return out;
+}
+
+/** Names a piece of code calls: name( and obj.name( (method calls). */
+function callsIn(snippet, file) {
+  const fam = structural.family(file);
+  if (!fam) return new Set();
+  const toks = structural.tokenize(snippet.join('\n'), fam);
+  const out = new Set();
+  for (let i = 0; i + 1 < toks.length; i++) {
+    const x = toks[i];
+    if ((x.k === 'id' || x.k === 'prop') && toks[i + 1].k === 'op' && toks[i + 1].v === '(') out.add(x.v);
+  }
+  return out;
+}
+
+module.exports = { findSymbol, listSymbols, callsIn };
