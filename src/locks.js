@@ -27,7 +27,18 @@ function withCopies(lock, content) {
   const { copies, siblings } = structural.shape(lock.snippet, content, lock.file);
   if (copies > 1) lock.copies = copies; else delete lock.copies;
   if (siblings > 0) lock.siblings = siblings; else delete lock.siblings;
+  // Lines read alone can mean something else than in the file: a line from inside a multi-line string or
+  // comment looks like code on its own. If the structural engine can't find the snippet in the very file it
+  // was taken from, it would report it changed straight away, so this lock is compared as text instead.
+  if (copies === 0 && structural.family(lock.file) && missingLines(lock, content).length === 0) lock.match = 'text'; else delete lock.match;
   return lock;
+}
+
+/** Locks made before `match` was recorded: true when the structural engine can't see the lock in a known-good version. */
+function textOnly(lock, goodContent) {
+  if (lock.match === 'text') return true;
+  if (lock.match || goodContent === null || goodContent === undefined || !structural.family(lock.file)) return false;
+  return structural.shape(lock.snippet, goodContent, lock.file).copies === 0 && missingLines(lock, goodContent).length === 0;
 }
 
 /** Locks made before `siblings` was recorded: count look-alikes in a known-good version of the file. */
@@ -38,6 +49,7 @@ function siblingsFrom(lock, goodContent) {
 
 /** Line numbers (1-based) where a lock's snippet lines currently sit in `lines`. */
 function locate(lock, lines) {
+  if (lock.match === 'text') return locateText(lock, lines);
   // Structural first: it finds the lock as one contiguous block, even when reformatted or renamed.
   // Matching lines one by one as text can pick up a common line ("try:", "return true") far away.
   const r = structural.verify(lock.snippet, lines.join('\n'), lock.file);
@@ -83,7 +95,7 @@ function missingLines(lock, content) {
 function verifyLock(lock, content, opts = {}) {
   if (content === null || content === undefined) return { status: 'changed', engine: 'text', missing: lock.snippet, renames: [], reformatted: false };
   const missing = missingLines(lock, content);
-  if (opts.mode !== 'text') {
+  if (opts.mode !== 'text' && lock.match !== 'text') {
     const siblings = opts.siblings !== undefined ? opts.siblings : siblingsFrom(lock, opts.before);
     const r = structural.verify(lock.snippet, content, opts.file || lock.file, { copies: lock.copies, siblings });
     if (r.status === 'changed' && lock.copies > 1 && r.found > 0) {
@@ -94,6 +106,26 @@ function verifyLock(lock, content, opts = {}) {
     if (r.status === 'changed') return { status: 'changed', engine: r.engine, missing: missing.length ? missing : lock.snippet, renames: [], reformatted: false };
   }
   return { status: missing.length ? 'changed' : 'intact', engine: 'text', missing, renames: [], reformatted: false };
+}
+
+/**
+ * Where else is a lock's code, unchanged? For code moved to another file (a refactor that splits a module).
+ * candidates: [{ file, content }] (other files the change adds or edits). Only files in the same language
+ * are searched, and only an intact copy counts: a moved and edited fix is a change like any other.
+ * Returns { file, lines: [first, last] } for the first file holding it, or null.
+ */
+function findElsewhere(lock, candidates, opts = {}) {
+  const fam = structural.family(lock.file);
+  for (const cand of candidates) {
+    if (!cand || cand.file === lock.file || cand.content === null || cand.content === undefined) continue;
+    if (structural.family(cand.file) !== fam) continue;
+    const v = verifyLock({ ...lock, copies: undefined, siblings: undefined }, cand.content, { mode: opts.mode, file: cand.file, siblings: 0 });
+    if (v.status !== 'intact') continue;
+    const at = locate({ ...lock, file: cand.file }, cand.content.split('\n').map((l) => l.replace(/\r$/, '')));
+    if (!at.length) continue;
+    return { file: cand.file, lines: [Math.min(...at), Math.max(...at)] };
+  }
+  return null;
 }
 
 function locksForFile(reg, root, file) {
@@ -140,4 +172,4 @@ function spanLines(content, i, needle) {
   return [start, start + content.slice(a, b).split('\n').length - 1];
 }
 
-module.exports = { repoRel, realish, spanLines, norm, trivial, locate, missingLines, verifyLock, withCopies, siblingsFrom, affected, toPosix };
+module.exports = { repoRel, realish, spanLines, norm, trivial, locate, missingLines, verifyLock, withCopies, textOnly, findElsewhere, siblingsFrom, affected, toPosix };

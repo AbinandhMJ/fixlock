@@ -89,12 +89,15 @@ async function dashboard(request, env, url) {
 }
 
 const PR_ACTIONS = new Set(['opened', 'reopened', 'synchronize', 'ready_for_review']);
+// Adding or removing the emergency-override label re-checks the PR; other labels don't. A custom override
+// label should have "fixlock" in its name for this.
+const overrideLabel = (payload) => ['labeled', 'unlabeled'].includes(payload.action) && /fixlock/i.test((payload.label && payload.label.name) || '');
 const REVIEW_ACTIONS = new Set(['submitted', 'dismissed', 'edited']);
 
 /** The pull request a webhook is about, if it should be (re)checked. Returns { pr } or { prNumber, repo } or null. */
 export function target(event, payload) {
   if (event === 'pull_request') {
-    if (PR_ACTIONS.has(payload.action) || (payload.action === 'edited' && payload.changes && payload.changes.base)) return { pr: payload.pull_request };
+    if (PR_ACTIONS.has(payload.action) || overrideLabel(payload) || (payload.action === 'edited' && payload.changes && (payload.changes.base || payload.changes.body))) return { pr: payload.pull_request };
     return null;
   }
   if (event === 'pull_request_review' && REVIEW_ACTIONS.has(payload.action)) return { prNumber: payload.pull_request.number, repo: payload.repository.full_name };

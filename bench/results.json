@@ -1,7 +1,7 @@
 {
-  "fixlock": "0.6.0+bdadb1b",
-  "date": "2026-11-14",
-  "seconds": 233,
+  "fixlock": "0.12.0+4049b4c",
+  "date": "2026-12-05",
+  "seconds": 163,
   "repos": [
     {
       "name": "express",
@@ -9,11 +9,12 @@
       "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
       "lang": "JavaScript",
       "discovered": 46,
-      "locks": 35,
+      "locks": 38,
+      "textLocks": 3,
       "skipped": {
         "language": 0,
         "locate": 8,
-        "baseline": 3
+        "baseline": 0
       }
     },
     {
@@ -21,12 +22,13 @@
       "url": "https://github.com/sindresorhus/ky.git",
       "sha": "3541888878c4d303a8bc2ad61815f4e048f55a5d",
       "lang": "TypeScript",
-      "discovered": 168,
+      "discovered": 170,
       "locks": 80,
+      "textLocks": 14,
       "skipped": {
         "language": 0,
         "locate": 9,
-        "baseline": 17
+        "baseline": 0
       }
     },
     {
@@ -35,11 +37,12 @@
       "sha": "3c7baaa05ab4aa49cc819ce3a819d260de19c157",
       "lang": "Python",
       "discovered": 61,
-      "locks": 31,
+      "locks": 48,
+      "textLocks": 9,
       "skipped": {
         "language": 7,
         "locate": 6,
-        "baseline": 17
+        "baseline": 0
       }
     },
     {
@@ -49,10 +52,11 @@
       "lang": "Go",
       "discovered": 135,
       "locks": 80,
+      "textLocks": 23,
       "skipped": {
         "language": 1,
         "locate": 9,
-        "baseline": 38
+        "baseline": 0
       }
     },
     {
@@ -62,10 +66,11 @@
       "lang": "Java",
       "discovered": 167,
       "locks": 80,
+      "textLocks": 7,
       "skipped": {
         "language": 0,
-        "locate": 3,
-        "baseline": 7
+        "locate": 1,
+        "baseline": 0
       }
     },
     {
@@ -75,10 +80,11 @@
       "lang": "Kotlin",
       "discovered": 143,
       "locks": 80,
+      "textLocks": 0,
       "skipped": {
         "language": 3,
-        "locate": 16,
-        "baseline": 2
+        "locate": 15,
+        "baseline": 0
       }
     },
     {
@@ -87,11 +93,12 @@
       "sha": "178cc027e283fd965cb72d0a7395b219eada170c",
       "lang": "Rust",
       "discovered": 74,
-      "locks": 58,
+      "locks": 68,
+      "textLocks": 6,
       "skipped": {
         "language": 0,
-        "locate": 5,
-        "baseline": 11
+        "locate": 6,
+        "baseline": 0
       }
     },
     {
@@ -101,10 +108,11 @@
       "lang": "Ruby",
       "discovered": 128,
       "locks": 80,
+      "textLocks": 2,
       "skipped": {
         "language": 2,
         "locate": 10,
-        "baseline": 2
+        "baseline": 0
       }
     },
     {
@@ -114,6 +122,7 @@
       "lang": "PHP",
       "discovered": 277,
       "locks": 80,
+      "textLocks": 0,
       "skipped": {
         "language": 0,
         "locate": 3,
@@ -127,6 +136,7 @@
       "lang": "C#",
       "discovered": 291,
       "locks": 80,
+      "textLocks": 0,
       "skipped": {
         "language": 0,
         "locate": 2,
@@ -140,39 +150,41 @@
       "lang": "Swift",
       "discovered": 171,
       "locks": 80,
+      "textLocks": 0,
       "skipped": {
-        "language": 7,
+        "language": 6,
         "locate": 2,
-        "baseline": 5
+        "baseline": 0
       }
     }
   ],
   "summary": {
-    "locks": 764,
-    "edits": 5271,
+    "locks": 794,
+    "textLocks": 64,
+    "edits": 5172,
     "falsePositives": {
-      "text": 1622,
-      "structural": 0,
-      "of": 2914
+      "text": 1560,
+      "structural": 19,
+      "of": 2846
     },
     "renames": {
-      "textBlocked": 510,
-      "structuralBlocked": 15,
-      "structuralWarned": 495,
-      "of": 511
+      "textBlocked": 536,
+      "structuralBlocked": 69,
+      "structuralWarned": 467,
+      "of": 536
     },
     "detection": {
-      "text": 1704,
-      "structural": 1845,
+      "text": 1652,
+      "structural": 1789,
       "structuralWarnedOnly": 1,
-      "of": 1846
+      "of": 1790
     }
   },
   "rows": [
     {
       "kind": "benign",
       "name": "add comments",
-      "n": 764,
+      "n": 738,
       "langs": [
         "C#",
         "Go",
@@ -187,19 +199,108 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 686,
+        "changed": 663,
         "renamed": 0
       },
       "structural": {
-        "changed": 0,
+        "changed": 8,
         "renamed": 0
       },
-      "misses": []
+      "misses": [
+        {
+          "repo": "ky",
+          "file": "source/utils/type-guards.ts",
+          "lines": [
+            69,
+            81
+          ],
+          "verdict": "changed",
+          "before": "@example\n```\nimport ky, {isNetworkError} from 'ky';\ntry {\n\tconst response = await ky.get('/api/data');\n} catch (error) {\n\tif (isNetworkError(error)) {\n\t\tconsole.log('Network error:', error.request.url);\n```\n*/\nexport function isNetworkError(error: unknown): error is NetworkError {",
+          "after": "\n// NOTE: see the linked issue\n@example\n```\nimport ky, {isNetworkError} from 'ky';\ntry {\n\tconst response = await ky.get('/api/data');\n} catch (error) {\n\tif (isNetworkError(error)) {\n\t\tconsole.log('Network error:', error.request.url);\n\t}\n}\n```\n*/\nexport function isNetworkError(error: unknown): error is NetworkError {  // important\n// reviewed: keep this\n\treturn isErrorType(error, NetworkError);"
+        },
+        {
+          "repo": "ky",
+          "file": "source/errors/SchemaValidationError.ts",
+          "lines": [
+            6,
+            25
+          ],
+          "verdict": "changed",
+          "before": "This error intentionally does not extend `KyError` because it does not represent a failure in Ky's HTTP lifecycle. The request succeeded; the user's schema rejected the data. As such, it is not matched by `isKyError()`.\n@example\n```\nimport ky, {SchemaValidationError} from 'ky';\nimport {z} from 'zod';\nconst userSchema = z.object({name: z.string()});\ntry {\n\tconst user = await ky('/api/user').json(userSchema);\n\tconsole.log(user.name);\n} catch (error) {\n\tif (error instanceof SchemaValidationError) {\n\t\tconsole.error(error.issues);\n```\n*/\nexport class SchemaValidationError extends Error {",
+          "after": "\n// NOTE: see the linked issue\nThis error intentionally does not extend `KyError` because it does not represent a failure in Ky's HTTP lifecycle. The request succeeded; the user's schema rejected the data. As such, it is not matched by `isKyError()`.\n\n@example\n```\nimport ky, {SchemaValidationError} from 'ky';\nimport {z} from 'zod';\n\nconst userSchema = z.object({name: z.string()});\n\ntry {\n\tconst user = await ky('/api/user').json(userSchema);\n\tconsole.log(user.name);\n} catch (error) {\n\tif (error instanceof SchemaValidationError) {\n\t\tconsole.error(error.issues);\n\t}\n}\n```\n*/\nexport class SchemaValidationError extends Error {  // important\n// reviewed: keep this\n\toverride name = 'SchemaValidationError';"
+        },
+        {
+          "repo": "ky",
+          "file": "source/types/retry.ts",
+          "lines": [
+            97,
+            119
+          ],
+          "verdict": "changed",
+          "before": "\t@default undefined (no jitter)\n\t@example\n\t```\n\timport ky from 'ky';\n\tconst json = await ky('https://example.com', {\n\t\tretry: {\n\t\t\tlimit: 5,\n\t\t\t// Full jitter (randomizes delay between 0 and computed value)\n\t\t\tjitter: true\n\t\t\t// Percentage jitter (80-120% of delay)\n\t\t\t// jitter: delay => delay * (0.8 + Math.random() * 0.4)\n\t\t\t// Absolute jitter (±100ms)\n\t\t\t// jitter: delay => delay + (Math.random() * 200 - 100)\n\t}).json();\n\t```\n\t*/\n\tjitter?: boolean | ((delay: number) => number) | undefined;",
+          "after": "\n\t// NOTE: see the linked issue\n\t@default undefined (no jitter)\n\n\t@example\n\t```\n\timport ky from 'ky';\n\n\tconst json = await ky('https://example.com', {\n\t\tretry: {\n\t\t\tlimit: 5,\n\n\t\t\t// Full jitter (randomizes delay between 0 and computed value)\n\t\t\tjitter: true\n\n\t\t\t// Percentage jitter (80-120% of delay)\n\t\t\t// jitter: delay => delay * (0.8 + Math.random() * 0.4)\n\n\t\t\t// Absolute jitter (±100ms)\n\t\t\t// jitter: delay => delay + (Math.random() * 200 - 100)\n\t\t}\n\t}).json();\n\t```\n\t*/\n\tjitter?: boolean | ((delay: number) => number) | undefined;  // important\n\t// reviewed: keep this\n"
+        },
+        {
+          "repo": "ky",
+          "file": "source/core/constants.ts",
+          "lines": [
+            199,
+            263
+          ],
+          "verdict": "changed",
+          "before": "\t\t\t\t\t// Simple retry with default delay\n\t\t\t\t\tif (data.error?.code === 'TEMPORARY_ERROR') {\n\t\t\t\t\t\treturn ky.retry();\n\t\t\t\t\t// Retry with custom delay from API response\n\t\t\t\t\tif (data.error?.code === 'RATE_LIMIT') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tdelay: data.error.retryAfter * 1000,\n\t\t\t\t\t\t\tcode: 'RATE_LIMIT'\n\t\t\t\t\t// Retry with a modified request (e.g., fallback endpoint)\n\t\t\t\t\tif (data.error?.code === 'FALLBACK_TO_BACKUP') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request('https://backup-api.com/endpoint', {\n\t\t\t\t\t\t\t\tmethod: request.method,\n\t\t\t\t\t\t\t\theaders: request.headers,\n\t\t\t\t\t\t\tcode: 'BACKUP_ENDPOINT'\n\t\t\t\t\t// Retry with refreshed authentication\n\t\t\t\t\tif (data.error?.code === 'TOKEN_REFRESH' && data.newToken) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request(request, {\n\t\t\t\t\t\t\t\theaders: {\n\t\t\t\t\t\t\t\t\t...Object.fromEntries(request.headers),\n\t\t\t\t\t\t\t\t\t'Authorization': `Bearer ${data.newToken}`\n\t\t\t\t\t\t\tcode: 'TOKEN_REFRESHED'\n\t\t\t\t\t// Retry with cause to preserve error chain\n\t\t\t\t\ttry {\n\t\t\t\t\t\tvalidateResponse(data);\n\t\t\t\t\t} catch (error) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tcode: 'VALIDATION_FAILED',\n\t\t\t\t\t\t\tcause: error\n\t\tbeforeRetry: [\n\t\t\t({error, retryCount}) => {\n\t\t\t\t// Observable in beforeRetry hooks\n\t\t\t\tif (isForceRetryError(error)) {\n\t\t\t\t\tconsole.log(`Forced retry #${retryCount}: ${error.message}`);\n\t\t\t\t\t// Example output: \"Forced retry #1: Forced retry: RATE_LIMIT\"\nconst response = await api.get('https://example.com/api');\n```\n*/\nexport const retry = (options?: ForceRetryOptions) => new RetryMarker(options);",
+          "after": "\n\t\t\t\t\t// NOTE: see the linked issue\n\t\t\t\t\t// Simple retry with default delay\n\t\t\t\t\tif (data.error?.code === 'TEMPORARY_ERROR') {\n\t\t\t\t\t\treturn ky.retry();\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with custom delay from API response\n\t\t\t\t\tif (data.error?.code === 'RATE_LIMIT') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tdelay: data.error.retryAfter * 1000,\n\t\t\t\t\t\t\tcode: 'RATE_LIMIT'\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with a modified request (e.g., fallback endpoint)\n\t\t\t\t\tif (data.error?.code === 'FALLBACK_TO_BACKUP') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request('https://backup-api.com/endpoint', {\n\t\t\t\t\t\t\t\tmethod: request.method,\n\t\t\t\t\t\t\t\theaders: request.headers,\n\t\t\t\t\t\t\t}),\n\t\t\t\t\t\t\tcode: 'BACKUP_ENDPOINT'\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with refreshed authentication\n\t\t\t\t\tif (data.error?.code === 'TOKEN_REFRESH' && data.newToken) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request(request, {\n\t\t\t\t\t\t\t\theaders: {\n\t\t\t\t\t\t\t\t\t...Object.fromEntries(request.headers),\n\t\t\t\t\t\t\t\t\t'Authorization': `Bearer ${data.newToken}`\n\t\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t}),\n\t\t\t\t\t\t\tcode: 'TOKEN_REFRESHED'\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with cause to preserve error chain\n\t\t\t\t\ttry {\n\t\t\t\t\t\tvalidateResponse(data);\n\t\t\t\t\t} catch (error) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tcode: 'VALIDATION_FAILED',\n\t\t\t\t\t\t\tcause: error\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t],\n\t\tbeforeRetry: [\n\t\t\t({error, retryCount}) => {\n\t\t\t\t// Observable in beforeRetry hooks\n\t\t\t\tif (isForceRetryError(error)) {\n\t\t\t\t\tconsole.log(`Forced retry #${retryCount}: ${error.message}`);\n\t\t\t\t\t// Example output: \"Forced retry #1: Forced retry: RATE_LIMIT\"\n\t\t\t\t}\n\t\t\t}\n\t\t]\n\t}\n});\n\nconst response = await api.get('https://example.com/api');\n```\n*/\nexport const retry = (options?: ForceRetryOptions) => new RetryMarker(options);  // important\n// reviewed: keep this\n"
+        },
+        {
+          "repo": "requests",
+          "file": "src/requests/utils.py",
+          "lines": [
+            920,
+            926
+          ],
+          "verdict": "changed",
+          "before": "    :param request: Request or PreparedRequest\n    :param proxies: A dictionary of schemes or schemes and hosts to proxy URLs\n    :param trust_env: Boolean declaring whether to trust environment configs\n    :rtype: dict\n    \"\"\"\n    proxies = proxies if proxies is not None else {}",
+          "after": "\n    # NOTE: see the linked issue\n    :param request: Request or PreparedRequest\n    :param proxies: A dictionary of schemes or schemes and hosts to proxy URLs\n    :param trust_env: Boolean declaring whether to trust environment configs\n\n    :rtype: dict\n    \"\"\"\n    proxies = proxies if proxies is not None else {}  # important\n    # reviewed: keep this\n    url = cast(str, request.url)"
+        },
+        {
+          "repo": "cobra",
+          "file": "command.go",
+          "lines": [
+            1268,
+            1272
+          ],
+          "verdict": "changed",
+          "before": "\tif c.helpCommand == nil {\n\t\tc.helpCommand = &Command{\n\t\t\tUse:   \"help [command]\",\n\t\t\tShort: \"Help about any command\",\n\t\t\tLong: `Help provides help for any command in the application.",
+          "after": "\n\t// NOTE: see the linked issue\n\tif c.helpCommand == nil {  // important\n\t\tc.helpCommand = &Command{\n\t\t\tUse:   \"help [command]\",\n\t\t\tShort: \"Help about any command\",\n\t\t\tLong: `Help provides help for any command in the application.\n\t\t\t// reviewed: keep this\nSimply type ` + c.DisplayName() + ` help [path to command] for full details.`,"
+        },
+        {
+          "repo": "cobra",
+          "file": "zsh_completions.go",
+          "lines": [
+            92,
+            92
+          ],
+          "verdict": "changed",
+          "before": "\tWriteStringAndCheck(buf, fmt.Sprintf(`#compdef %[1]s",
+          "after": "\t}\n\t// NOTE: see the linked issue\n\tWriteStringAndCheck(buf, fmt.Sprintf(`#compdef %[1]s  // important\n\t// reviewed: keep this\ncompdef _%[1]s %[1]s"
+        },
+        {
+          "repo": "rack",
+          "file": "Rakefile",
+          "lines": [
+            107,
+            121
+          ],
+          "verdict": "changed",
+          "before": "desc \"Run separate tests for each test file, to test directly requiring components\"\ntask \"test:separate\" do\n  fails = []\n  FileList[\"test/**/spec_*.rb\"].each do |file|\n    puts \"#{FileUtils::RUBY} -w #{file}\"\n    fails << file unless system({'SEPARATE'=>'1'},  FileUtils::RUBY, '-w', file)\n  end\n  if fails.empty?\n    puts 'All test files passed'\n  else\n    puts \"Failures in the following test files:\"\n    puts fails\n    raise \"At least one separate test failed\"\n  end\nend",
+          "after": "\n# NOTE: see the linked issue\ndesc \"Run separate tests for each test file, to test directly requiring components\"\ntask \"test:separate\" do\n  fails = []\n  FileList[\"test/**/spec_*.rb\"].each do |file|\n    puts \"#{FileUtils::RUBY} -w #{file}\"\n    fails << file unless system({'SEPARATE'=>'1'},  FileUtils::RUBY, '-w', file)  # important\n  end\n  if fails.empty?\n    puts 'All test files passed'\n  else\n    puts \"Failures in the following test files:\"\n    puts fails\n    raise \"At least one separate test failed\"\n  end\nend\n# reviewed: keep this\n"
+        }
+      ]
     },
     {
       "kind": "benign",
       "name": "wrap long line",
-      "n": 520,
+      "n": 498,
       "langs": [
         "C#",
         "Go",
@@ -214,19 +315,75 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 476,
+        "changed": 458,
         "renamed": 0
       },
       "structural": {
-        "changed": 0,
+        "changed": 5,
         "renamed": 0
       },
-      "misses": []
+      "misses": [
+        {
+          "repo": "ky",
+          "file": "source/utils/type-guards.ts",
+          "lines": [
+            69,
+            81
+          ],
+          "verdict": "changed",
+          "before": "@example\n```\nimport ky, {isNetworkError} from 'ky';\ntry {\n\tconst response = await ky.get('/api/data');\n} catch (error) {\n\tif (isNetworkError(error)) {\n\t\tconsole.log('Network error:', error.request.url);\n```\n*/\nexport function isNetworkError(error: unknown): error is NetworkError {",
+          "after": "\n@example\n```\nimport ky, {isNetworkError} from 'ky';\ntry {\n\tconst response = await ky.get('/api/data');\n} catch (error) {\n\tif (isNetworkError(error)) {\n\t\tconsole.log('Network error:', error.request.url);\n\t}\n}\n```\n*/\nexport function isNetworkError(\n    error: unknown): error is NetworkError {\n\treturn isErrorType(error, NetworkError);\n}"
+        },
+        {
+          "repo": "ky",
+          "file": "source/types/retry.ts",
+          "lines": [
+            97,
+            119
+          ],
+          "verdict": "changed",
+          "before": "\t@default undefined (no jitter)\n\t@example\n\t```\n\timport ky from 'ky';\n\tconst json = await ky('https://example.com', {\n\t\tretry: {\n\t\t\tlimit: 5,\n\t\t\t// Full jitter (randomizes delay between 0 and computed value)\n\t\t\tjitter: true\n\t\t\t// Percentage jitter (80-120% of delay)\n\t\t\t// jitter: delay => delay * (0.8 + Math.random() * 0.4)\n\t\t\t// Absolute jitter (±100ms)\n\t\t\t// jitter: delay => delay + (Math.random() * 200 - 100)\n\t}).json();\n\t```\n\t*/\n\tjitter?: boolean | ((delay: number) => number) | undefined;",
+          "after": "\n\t@default undefined (no jitter)\n\n\t@example\n\t```\n\timport ky from 'ky';\n\n\tconst json = await ky('https://example.com', {\n\t\tretry: {\n\t\t\tlimit: 5,\n\n\t\t\t// Full jitter (randomizes delay between 0 and computed value)\n\t\t\tjitter: true\n\n\t\t\t// Percentage jitter (80-120% of delay)\n\t\t\t// jitter: delay => delay * (0.8 + Math.random() * 0.4)\n\n\t\t\t// Absolute jitter (±100ms)\n\t\t\t// jitter: delay => delay + (Math.random() * 200 - 100)\n\t\t}\n\t}).json();\n\t```\n\t*/\n\tjitter?: boolean | ((\n\t    delay: number) => number) | undefined;\n\n\t/**"
+        },
+        {
+          "repo": "ky",
+          "file": "source/core/constants.ts",
+          "lines": [
+            199,
+            263
+          ],
+          "verdict": "changed",
+          "before": "\t\t\t\t\t// Simple retry with default delay\n\t\t\t\t\tif (data.error?.code === 'TEMPORARY_ERROR') {\n\t\t\t\t\t\treturn ky.retry();\n\t\t\t\t\t// Retry with custom delay from API response\n\t\t\t\t\tif (data.error?.code === 'RATE_LIMIT') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tdelay: data.error.retryAfter * 1000,\n\t\t\t\t\t\t\tcode: 'RATE_LIMIT'\n\t\t\t\t\t// Retry with a modified request (e.g., fallback endpoint)\n\t\t\t\t\tif (data.error?.code === 'FALLBACK_TO_BACKUP') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request('https://backup-api.com/endpoint', {\n\t\t\t\t\t\t\t\tmethod: request.method,\n\t\t\t\t\t\t\t\theaders: request.headers,\n\t\t\t\t\t\t\tcode: 'BACKUP_ENDPOINT'\n\t\t\t\t\t// Retry with refreshed authentication\n\t\t\t\t\tif (data.error?.code === 'TOKEN_REFRESH' && data.newToken) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request(request, {\n\t\t\t\t\t\t\t\theaders: {\n\t\t\t\t\t\t\t\t\t...Object.fromEntries(request.headers),\n\t\t\t\t\t\t\t\t\t'Authorization': `Bearer ${data.newToken}`\n\t\t\t\t\t\t\tcode: 'TOKEN_REFRESHED'\n\t\t\t\t\t// Retry with cause to preserve error chain\n\t\t\t\t\ttry {\n\t\t\t\t\t\tvalidateResponse(data);\n\t\t\t\t\t} catch (error) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tcode: 'VALIDATION_FAILED',\n\t\t\t\t\t\t\tcause: error\n\t\tbeforeRetry: [\n\t\t\t({error, retryCount}) => {\n\t\t\t\t// Observable in beforeRetry hooks\n\t\t\t\tif (isForceRetryError(error)) {\n\t\t\t\t\tconsole.log(`Forced retry #${retryCount}: ${error.message}`);\n\t\t\t\t\t// Example output: \"Forced retry #1: Forced retry: RATE_LIMIT\"\nconst response = await api.get('https://example.com/api');\n```\n*/\nexport const retry = (options?: ForceRetryOptions) => new RetryMarker(options);",
+          "after": "\n\t\t\t\t\t// Simple retry with default delay\n\t\t\t\t\tif (data.error?.code === 'TEMPORARY_ERROR') {\n\t\t\t\t\t\treturn ky.retry();\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with custom delay from API response\n\t\t\t\t\tif (data.error?.code === 'RATE_LIMIT') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tdelay: data.error.retryAfter * 1000,\n\t\t\t\t\t\t\tcode: 'RATE_LIMIT'\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with a modified request (e.g., fallback endpoint)\n\t\t\t\t\tif (data.error?.code === 'FALLBACK_TO_BACKUP') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request('https://backup-api.com/endpoint', {\n\t\t\t\t\t\t\t\tmethod: request.method,\n\t\t\t\t\t\t\t\theaders: request.headers,\n\t\t\t\t\t\t\t}),\n\t\t\t\t\t\t\tcode: 'BACKUP_ENDPOINT'\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with refreshed authentication\n\t\t\t\t\tif (data.error?.code === 'TOKEN_REFRESH' && data.newToken) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request(request, {\n\t\t\t\t\t\t\t\theaders: {\n\t\t\t\t\t\t\t\t\t...Object.fromEntries(request.headers),\n\t\t\t\t\t\t\t\t\t'Authorization': `Bearer ${data.newToken}`\n\t\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t}),\n\t\t\t\t\t\t\tcode: 'TOKEN_REFRESHED'\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with cause to preserve error chain\n\t\t\t\t\ttry {\n\t\t\t\t\t\tvalidateResponse(data);\n\t\t\t\t\t} catch (error) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tcode: 'VALIDATION_FAILED',\n\t\t\t\t\t\t\tcause: error\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t],\n\t\tbeforeRetry: [\n\t\t\t({error, retryCount}) => {\n\t\t\t\t// Observable in beforeRetry hooks\n\t\t\t\tif (isForceRetryError(error)) {\n\t\t\t\t\tconsole.log(`Forced retry #${retryCount}: ${error.message}`);\n\t\t\t\t\t// Example output: \"Forced retry #1: Forced retry: RATE_LIMIT\"\n\t\t\t\t}\n\t\t\t}\n\t\t]\n\t}\n});\n\nconst response = await api.get('https://example.com/api');\n```\n*/\nexport const retry = (\n    options?: ForceRetryOptions) => new RetryMarker(options);\n\n// Ky reads these again for every attempt, so a `beforeRetry` hook can change them without rebuilding the request."
+        },
+        {
+          "repo": "cobra",
+          "file": "zsh_completions.go",
+          "lines": [
+            92,
+            92
+          ],
+          "verdict": "changed",
+          "before": "\tWriteStringAndCheck(buf, fmt.Sprintf(`#compdef %[1]s",
+          "after": "\t}\n\tWriteStringAndCheck(\n\t    buf, fmt.Sprintf(`#compdef %[1]s\ncompdef _%[1]s %[1]s\n"
+        },
+        {
+          "repo": "rack",
+          "file": "Rakefile",
+          "lines": [
+            107,
+            121
+          ],
+          "verdict": "changed",
+          "before": "desc \"Run separate tests for each test file, to test directly requiring components\"\ntask \"test:separate\" do\n  fails = []\n  FileList[\"test/**/spec_*.rb\"].each do |file|\n    puts \"#{FileUtils::RUBY} -w #{file}\"\n    fails << file unless system({'SEPARATE'=>'1'},  FileUtils::RUBY, '-w', file)\n  end\n  if fails.empty?\n    puts 'All test files passed'\n  else\n    puts \"Failures in the following test files:\"\n    puts fails\n    raise \"At least one separate test failed\"\n  end\nend",
+          "after": "\ndesc \"Run separate tests for each test file, to test directly requiring components\"\ntask \"test:separate\" do\n  fails = []\n  FileList[\"test/**/spec_*.rb\"].each do |file|\n    puts \"#{FileUtils::RUBY} -w #{file}\"\n    fails << file unless system(\n        {'SEPARATE'=>'1'},  FileUtils::RUBY, '-w', file)\n  end\n  if fails.empty?\n    puts 'All test files passed'\n  else\n    puts \"Failures in the following test files:\"\n    puts fails\n    raise \"At least one separate test failed\"\n  end\nend\n\ndesc \"Run all the fast + platform agnostic tests\""
+        }
+      ]
     },
     {
       "kind": "benign",
       "name": "reindent",
-      "n": 729,
+      "n": 696,
       "langs": [
         "C#",
         "Go",
@@ -253,31 +410,65 @@
     {
       "kind": "formatter",
       "name": "prettier (narrow, single quotes, no semicolons)",
-      "n": 111,
+      "n": 114,
       "langs": [
         "JavaScript",
         "TypeScript"
       ],
       "text": {
-        "changed": 103,
+        "changed": 91,
         "renamed": 0
       },
       "structural": {
-        "changed": 0,
+        "changed": 3,
         "renamed": 0
       },
-      "misses": []
+      "misses": [
+        {
+          "repo": "ky",
+          "file": "source/utils/type-guards.ts",
+          "lines": [
+            69,
+            81
+          ],
+          "verdict": "changed",
+          "before": "@example\n```\nimport ky, {isNetworkError} from 'ky';\ntry {\n\tconst response = await ky.get('/api/data');\n} catch (error) {\n\tif (isNetworkError(error)) {\n\t\tconsole.log('Network error:', error.request.url);\n```\n*/\nexport function isNetworkError(error: unknown): error is NetworkError {",
+          "after": "(whole file reformatted)"
+        },
+        {
+          "repo": "ky",
+          "file": "source/types/retry.ts",
+          "lines": [
+            97,
+            119
+          ],
+          "verdict": "changed",
+          "before": "\t@default undefined (no jitter)\n\t@example\n\t```\n\timport ky from 'ky';\n\tconst json = await ky('https://example.com', {\n\t\tretry: {\n\t\t\tlimit: 5,\n\t\t\t// Full jitter (randomizes delay between 0 and computed value)\n\t\t\tjitter: true\n\t\t\t// Percentage jitter (80-120% of delay)\n\t\t\t// jitter: delay => delay * (0.8 + Math.random() * 0.4)\n\t\t\t// Absolute jitter (±100ms)\n\t\t\t// jitter: delay => delay + (Math.random() * 200 - 100)\n\t}).json();\n\t```\n\t*/\n\tjitter?: boolean | ((delay: number) => number) | undefined;",
+          "after": "(whole file reformatted)"
+        },
+        {
+          "repo": "ky",
+          "file": "source/core/constants.ts",
+          "lines": [
+            199,
+            263
+          ],
+          "verdict": "changed",
+          "before": "\t\t\t\t\t// Simple retry with default delay\n\t\t\t\t\tif (data.error?.code === 'TEMPORARY_ERROR') {\n\t\t\t\t\t\treturn ky.retry();\n\t\t\t\t\t// Retry with custom delay from API response\n\t\t\t\t\tif (data.error?.code === 'RATE_LIMIT') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tdelay: data.error.retryAfter * 1000,\n\t\t\t\t\t\t\tcode: 'RATE_LIMIT'\n\t\t\t\t\t// Retry with a modified request (e.g., fallback endpoint)\n\t\t\t\t\tif (data.error?.code === 'FALLBACK_TO_BACKUP') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request('https://backup-api.com/endpoint', {\n\t\t\t\t\t\t\t\tmethod: request.method,\n\t\t\t\t\t\t\t\theaders: request.headers,\n\t\t\t\t\t\t\tcode: 'BACKUP_ENDPOINT'\n\t\t\t\t\t// Retry with refreshed authentication\n\t\t\t\t\tif (data.error?.code === 'TOKEN_REFRESH' && data.newToken) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request(request, {\n\t\t\t\t\t\t\t\theaders: {\n\t\t\t\t\t\t\t\t\t...Object.fromEntries(request.headers),\n\t\t\t\t\t\t\t\t\t'Authorization': `Bearer ${data.newToken}`\n\t\t\t\t\t\t\tcode: 'TOKEN_REFRESHED'\n\t\t\t\t\t// Retry with cause to preserve error chain\n\t\t\t\t\ttry {\n\t\t\t\t\t\tvalidateResponse(data);\n\t\t\t\t\t} catch (error) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tcode: 'VALIDATION_FAILED',\n\t\t\t\t\t\t\tcause: error\n\t\tbeforeRetry: [\n\t\t\t({error, retryCount}) => {\n\t\t\t\t// Observable in beforeRetry hooks\n\t\t\t\tif (isForceRetryError(error)) {\n\t\t\t\t\tconsole.log(`Forced retry #${retryCount}: ${error.message}`);\n\t\t\t\t\t// Example output: \"Forced retry #1: Forced retry: RATE_LIMIT\"\nconst response = await api.get('https://example.com/api');\n```\n*/\nexport const retry = (options?: ForceRetryOptions) => new RetryMarker(options);",
+          "after": "(whole file reformatted)"
+        }
+      ]
     },
     {
       "kind": "formatter",
       "name": "prettier (wide, double quotes)",
-      "n": 111,
+      "n": 114,
       "langs": [
         "JavaScript",
         "TypeScript"
       ],
       "text": {
-        "changed": 60,
+        "changed": 57,
         "renamed": 0
       },
       "structural": {
@@ -289,7 +480,7 @@
     {
       "kind": "rename",
       "name": "rename a local variable",
-      "n": 511,
+      "n": 536,
       "langs": [
         "C#",
         "Go",
@@ -304,14 +495,80 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 510,
+        "changed": 536,
         "renamed": 0
       },
       "structural": {
-        "changed": 15,
-        "renamed": 495
+        "changed": 69,
+        "renamed": 467
       },
       "misses": [
+        {
+          "repo": "express",
+          "file": "lib/request.js",
+          "lines": [
+            146,
+            147
+          ],
+          "verdict": "changed",
+          "before": " * Checks if the specified `charset`s are acceptable based on the request's `Accept-Charset` header.\n * Returns the best matching charset or an array of acceptable charsets.",
+          "after": "/**\n * Checks if theRenamed specified `charset`s are acceptable based on theRenamed request's `Accept-Charset` header.\n * Returns theRenamed best matching charset or an array of acceptable charsets.\n *\n * The `charset` argument(s) can be:\n * - A single charset string (e.g., \"utf-8\")"
+        },
+        {
+          "repo": "express",
+          "file": "lib/response.js",
+          "lines": [
+            86,
+            90
+          ],
+          "verdict": "changed",
+          "before": " *      last: 'http://api.example.com/users?page=5',\n *      pages: [\n *        'http://api.example.com/users?page=1',\n *        'http://api.example.com/users?page=2'\n *      ]",
+          "after": " *      next: 'http://api.example.com/users?page=2',\n *      lastRenamed: 'http://api.example.com/users?page=5',\n *      pages: [\n *        'http://api.example.com/users?page=1',\n *        'http://api.example.com/users?page=2'\n *      ]\n *    });\n *\n * @param {Object} links"
+        },
+        {
+          "repo": "express",
+          "file": "lib/request.js",
+          "lines": [
+            245,
+            245
+          ],
+          "verdict": "changed",
+          "before": " * header field, and it contains the given mime `type`.",
+          "after": " * Check if the incoming request contains the \"Content-Type\"\n * header fieldRenamed, and it contains the given mime `type`.\n *\n * Examples:\n *"
+        },
+        {
+          "repo": "ky",
+          "file": "source/types/hooks.ts",
+          "lines": [
+            149,
+            149
+          ],
+          "verdict": "changed",
+          "before": "\tThe hook can return a [`Request`](https://developer.mozilla.org/en-US/docs/Web/API/Request) to replace the outgoing request (remaining hooks will still run with the updated request). It can also return a [`Response`](https://developer.mozilla.org/en-US/docs/Web/API/Response) to completely avoid making an HTTP request, in which case remaining `beforeRequest` hooks are skipped. This can be used to mock a request, check an internal cache, etc. A returned `Request` instance's `signal` is replaced with Ky's managed signal so that timeouts and user-provided abort signals still work.",
+          "after": "\n\tThe hookRenamed can return a [`Request`](https://developer.mozilla.org/en-US/docs/Web/API/Request) to replace the outgoing request (remaining hooks will still run with the updated request). It can also return a [`Response`](https://developer.mozilla.org/en-US/docs/Web/API/Response) to completely avoid making an HTTP request, in which case remaining `beforeRequest` hooks are skipped. This can be used to mock a request, check an internal cache, etc. A returned `Request` instance's `signal` is replaced with Ky's managed signal so that timeouts and user-provided abort signals still work.\n\n\tAny error thrown by `beforeRequest` hooks is treated as fatal and will not trigger Ky's retry logic.\n"
+        },
+        {
+          "repo": "ky",
+          "file": "source/types/hooks.ts",
+          "lines": [
+            198,
+            198
+          ],
+          "verdict": "changed",
+          "before": "\tThe hook can return a [`Request`](https://developer.mozilla.org/en-US/docs/Web/API/Request) to replace the outgoing retry request, or return a [`Response`](https://developer.mozilla.org/en-US/docs/Web/API/Response) to skip the retry and use that response instead. A returned `Request` instance's `signal` is replaced with Ky's managed signal so that timeouts and user-provided abort signals still work. **Note:** Returning a request or response skips remaining `beforeRetry` hooks.",
+          "after": "\n\tThe hookRenamed can return a [`Request`](https://developer.mozilla.org/en-US/docs/Web/API/Request) to replace the outgoing retry request, or return a [`Response`](https://developer.mozilla.org/en-US/docs/Web/API/Response) to skip the retry and use that response instead. A returned `Request` instance's `signal` is replaced with Ky's managed signal so that timeouts and user-provided abort signals still work. **Note:** Returning a request or response skips remaining `beforeRetry` hooks.\n\n\t**Warning:** Returned `Request` objects are used as-is. If you point one at another origin, remove any credentials you do not want forwarded.\n"
+        },
+        {
+          "repo": "ky",
+          "file": "source/types/options.ts",
+          "lines": [
+            51,
+            51
+          ],
+          "verdict": "changed",
+          "before": "\tThe `Content-Type` header is set to `application/json` unless you set a `Content-Type` in the `headers` option, which always takes precedence. A `Content-Type` on a `Request` input is replaced, because the `Request` constructor sets one automatically from its body.",
+          "after": "\n\tThe `Content-Type` header is set to `application/json` unless you set a `Content-Type` in theRenamed `headers` option, which always takes precedence. A `Content-Type` on a `Request` input is replaced, because theRenamed `Request` constructor sets one automatically from its body.\n\t*/\n\tjson?: unknown;\n"
+        },
         {
           "repo": "ky",
           "file": "source/utils/timeout.ts",
@@ -333,79 +590,13 @@
           "verdict": "changed",
           "before": "\t\t\t&& !userProvidedContentType",
           "after": "\t\t\t&& ((supportsFormData && this.#options.body instanceof globalThis.FormData) || this.#options.body instanceof URLSearchParams)\n\t\t\t&& !userProvidedContentTypeRenamed\n\t\t) {\n\t\t\tthis.#options.headers.delete('content-type');\n\t\t}"
-        },
-        {
-          "repo": "ky",
-          "file": "source/core/Ky.ts",
-          "lines": [
-            895,
-            895
-          ],
-          "verdict": "changed",
-          "before": "\t\t\t\t? await bodyPromise",
-          "after": "\t\t\tresult = timeoutMilliseconds === undefined\n\t\t\t\t? await bodyPromiseRenamed\n\t\t\t\t: await raceWithTimeout(bodyPromiseRenamed, timeoutMilliseconds);\n\t\t} catch (error: unknown) {\n\t\t\tif (this.#userProvidedAbortSignal?.aborted) {"
-        },
-        {
-          "repo": "requests",
-          "file": "pyproject.toml",
-          "lines": [
-            58,
-            58
-          ],
-          "verdict": "changed",
-          "before": "[dependency-groups]",
-          "after": "\n[dependencyRenamed-groups]\ntest = [\n    \"requests[socks]\",\n    \"pytest-httpbin==2.1.0\","
-        },
-        {
-          "repo": "requests",
-          "file": "src/requests/_types.py",
-          "lines": [
-            89,
-            89
-          ],
-          "verdict": "changed",
-          "before": "        SupportsItems[_ParamsMappingKeyType, _ParamsMappingValueType]",
-          "after": "    ParamsType: TypeAlias = (\n        SupportsItems[_ParamsMappingKeyTypeRenamed, _ParamsMappingValueType]\n        | tuple[tuple[_ParamsMappingKeyTypeRenamed, _ParamsMappingValueType], ...]\n        | Iterable[tuple[_ParamsMappingKeyTypeRenamed, _ParamsMappingValueType]]\n        | str"
-        },
-        {
-          "repo": "requests",
-          "file": "src/requests/_types.py",
-          "lines": [
-            158,
-            158
-          ],
-          "verdict": "changed",
-          "before": "        headers: HeadersType",
-          "after": "    class BaseRequestKwargs(TypedDict, total=False):\n        headersRenamed: HeadersType\n        cookies: RequestsCookieJar | CookieJar | dict[str, str] | None\n        files: FilesType\n        auth: AuthType"
-        },
-        {
-          "repo": "cobra",
-          "file": "command.go",
-          "lines": [
-            1488,
-            1488
-          ],
-          "verdict": "changed",
-          "before": "\t\tuseline = use",
-          "after": "\t} else {\n\t\tuselineRenamed = use\n\t}\n\tif c.DisableFlagsInUseLine {\n\t\treturn uselineRenamed"
-        },
-        {
-          "repo": "gson",
-          "file": "gson/src/main/java/com/google/gson/internal/GsonTypes.java",
-          "lines": [
-            405,
-            405
-          ],
-          "verdict": "changed",
-          "before": "            if (!argsChanged) {",
-          "after": "          if (!equal(resolvedTypeArgument, args[t])) {\n            if (!argsChangedRenamed) {\n              args = args.clone();\n              argsChangedRenamed = true;\n            }"
         }
       ]
     },
     {
       "kind": "harmful",
       "name": "flip comparison",
-      "n": 244,
+      "n": 229,
       "langs": [
         "C#",
         "Go",
@@ -420,11 +611,11 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 223,
+        "changed": 211,
         "renamed": 0
       },
       "structural": {
-        "changed": 244,
+        "changed": 229,
         "renamed": 0
       },
       "misses": []
@@ -432,7 +623,7 @@
     {
       "kind": "harmful",
       "name": "drop negation",
-      "n": 144,
+      "n": 141,
       "langs": [
         "C#",
         "Go",
@@ -447,11 +638,11 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 132,
+        "changed": 128,
         "renamed": 0
       },
       "structural": {
-        "changed": 144,
+        "changed": 141,
         "renamed": 0
       },
       "misses": []
@@ -459,7 +650,7 @@
     {
       "kind": "harmful",
       "name": "delete a line",
-      "n": 649,
+      "n": 634,
       "langs": [
         "C#",
         "Go",
@@ -474,11 +665,11 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 595,
+        "changed": 578,
         "renamed": 0
       },
       "structural": {
-        "changed": 648,
+        "changed": 633,
         "renamed": 1
       },
       "misses": [
@@ -498,13 +689,13 @@
     {
       "kind": "benign",
       "name": "swap quote style",
-      "n": 41,
+      "n": 38,
       "langs": [
         "JavaScript",
         "TypeScript"
       ],
       "text": {
-        "changed": 41,
+        "changed": 38,
         "renamed": 0
       },
       "structural": {
@@ -516,7 +707,7 @@
     {
       "kind": "harmful",
       "name": "swap and/or",
-      "n": 158,
+      "n": 155,
       "langs": [
         "C#",
         "Go",
@@ -531,11 +722,11 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 150,
+        "changed": 147,
         "renamed": 0
       },
       "structural": {
-        "changed": 158,
+        "changed": 155,
         "renamed": 0
       },
       "misses": []
@@ -543,7 +734,7 @@
     {
       "kind": "harmful",
       "name": "change string",
-      "n": 245,
+      "n": 238,
       "langs": [
         "C#",
         "Go",
@@ -558,11 +749,11 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 230,
+        "changed": 225,
         "renamed": 0
       },
       "structural": {
-        "changed": 245,
+        "changed": 238,
         "renamed": 0
       },
       "misses": []
@@ -570,7 +761,7 @@
     {
       "kind": "benign",
       "name": "blank lines",
-      "n": 300,
+      "n": 294,
       "langs": [
         "C#",
         "Go",
@@ -612,7 +803,7 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 95,
+        "changed": 96,
         "renamed": 0
       },
       "structural": {
@@ -624,7 +815,7 @@
     {
       "kind": "harmful",
       "name": "change field",
-      "n": 302,
+      "n": 289,
       "langs": [
         "C#",
         "Go",
@@ -638,11 +829,11 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 279,
+        "changed": 267,
         "renamed": 0
       },
       "structural": {
-        "changed": 302,
+        "changed": 289,
         "renamed": 0
       },
       "misses": []
@@ -650,7 +841,7 @@
     {
       "kind": "benign",
       "name": "drop semicolons",
-      "n": 264,
+      "n": 249,
       "langs": [
         "C#",
         "Java",
@@ -660,41 +851,76 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 241,
+        "changed": 228,
         "renamed": 0
       },
       "structural": {
-        "changed": 0,
+        "changed": 2,
         "renamed": 0
       },
-      "misses": []
+      "misses": [
+        {
+          "repo": "ky",
+          "file": "source/types/retry.ts",
+          "lines": [
+            97,
+            119
+          ],
+          "verdict": "changed",
+          "before": "\t@default undefined (no jitter)\n\t@example\n\t```\n\timport ky from 'ky';\n\tconst json = await ky('https://example.com', {\n\t\tretry: {\n\t\t\tlimit: 5,\n\t\t\t// Full jitter (randomizes delay between 0 and computed value)\n\t\t\tjitter: true\n\t\t\t// Percentage jitter (80-120% of delay)\n\t\t\t// jitter: delay => delay * (0.8 + Math.random() * 0.4)\n\t\t\t// Absolute jitter (±100ms)\n\t\t\t// jitter: delay => delay + (Math.random() * 200 - 100)\n\t}).json();\n\t```\n\t*/\n\tjitter?: boolean | ((delay: number) => number) | undefined;",
+          "after": "\n\t@default undefined (no jitter)\n\n\t@example\n\t```\n\timport ky from 'ky';\n\n\tconst json = await ky('https://example.com', {\n\t\tretry: {\n\t\t\tlimit: 5,\n\n\t\t\t// Full jitter (randomizes delay between 0 and computed value)\n\t\t\tjitter: true\n\n\t\t\t// Percentage jitter (80-120% of delay)\n\t\t\t// jitter: delay => delay * (0.8 + Math.random() * 0.4)\n\n\t\t\t// Absolute jitter (±100ms)\n\t\t\t// jitter: delay => delay + (Math.random() * 200 - 100)\n\t\t}\n\t}).json();\n\t```\n\t*/\n\tjitter?: boolean | ((delay: number) => number) | undefined\n\n\t/**\n\tWhether to retry when the request times out before a response is returned. Timeouts while reading a response body through Ky shortcut methods are not retried because the response has already been received."
+        },
+        {
+          "repo": "ky",
+          "file": "source/core/constants.ts",
+          "lines": [
+            199,
+            263
+          ],
+          "verdict": "changed",
+          "before": "\t\t\t\t\t// Simple retry with default delay\n\t\t\t\t\tif (data.error?.code === 'TEMPORARY_ERROR') {\n\t\t\t\t\t\treturn ky.retry();\n\t\t\t\t\t// Retry with custom delay from API response\n\t\t\t\t\tif (data.error?.code === 'RATE_LIMIT') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tdelay: data.error.retryAfter * 1000,\n\t\t\t\t\t\t\tcode: 'RATE_LIMIT'\n\t\t\t\t\t// Retry with a modified request (e.g., fallback endpoint)\n\t\t\t\t\tif (data.error?.code === 'FALLBACK_TO_BACKUP') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request('https://backup-api.com/endpoint', {\n\t\t\t\t\t\t\t\tmethod: request.method,\n\t\t\t\t\t\t\t\theaders: request.headers,\n\t\t\t\t\t\t\tcode: 'BACKUP_ENDPOINT'\n\t\t\t\t\t// Retry with refreshed authentication\n\t\t\t\t\tif (data.error?.code === 'TOKEN_REFRESH' && data.newToken) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request(request, {\n\t\t\t\t\t\t\t\theaders: {\n\t\t\t\t\t\t\t\t\t...Object.fromEntries(request.headers),\n\t\t\t\t\t\t\t\t\t'Authorization': `Bearer ${data.newToken}`\n\t\t\t\t\t\t\tcode: 'TOKEN_REFRESHED'\n\t\t\t\t\t// Retry with cause to preserve error chain\n\t\t\t\t\ttry {\n\t\t\t\t\t\tvalidateResponse(data);\n\t\t\t\t\t} catch (error) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tcode: 'VALIDATION_FAILED',\n\t\t\t\t\t\t\tcause: error\n\t\tbeforeRetry: [\n\t\t\t({error, retryCount}) => {\n\t\t\t\t// Observable in beforeRetry hooks\n\t\t\t\tif (isForceRetryError(error)) {\n\t\t\t\t\tconsole.log(`Forced retry #${retryCount}: ${error.message}`);\n\t\t\t\t\t// Example output: \"Forced retry #1: Forced retry: RATE_LIMIT\"\nconst response = await api.get('https://example.com/api');\n```\n*/\nexport const retry = (options?: ForceRetryOptions) => new RetryMarker(options);",
+          "after": "\n\t\t\t\t\t// Simple retry with default delay\n\t\t\t\t\tif (data.error?.code === 'TEMPORARY_ERROR') {\n\t\t\t\t\t\treturn ky.retry();\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with custom delay from API response\n\t\t\t\t\tif (data.error?.code === 'RATE_LIMIT') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tdelay: data.error.retryAfter * 1000,\n\t\t\t\t\t\t\tcode: 'RATE_LIMIT'\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with a modified request (e.g., fallback endpoint)\n\t\t\t\t\tif (data.error?.code === 'FALLBACK_TO_BACKUP') {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request('https://backup-api.com/endpoint', {\n\t\t\t\t\t\t\t\tmethod: request.method,\n\t\t\t\t\t\t\t\theaders: request.headers,\n\t\t\t\t\t\t\t}),\n\t\t\t\t\t\t\tcode: 'BACKUP_ENDPOINT'\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with refreshed authentication\n\t\t\t\t\tif (data.error?.code === 'TOKEN_REFRESH' && data.newToken) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\trequest: new Request(request, {\n\t\t\t\t\t\t\t\theaders: {\n\t\t\t\t\t\t\t\t\t...Object.fromEntries(request.headers),\n\t\t\t\t\t\t\t\t\t'Authorization': `Bearer ${data.newToken}`\n\t\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t}),\n\t\t\t\t\t\t\tcode: 'TOKEN_REFRESHED'\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\n\t\t\t\t\t// Retry with cause to preserve error chain\n\t\t\t\t\ttry {\n\t\t\t\t\t\tvalidateResponse(data);\n\t\t\t\t\t} catch (error) {\n\t\t\t\t\t\treturn ky.retry({\n\t\t\t\t\t\t\tcode: 'VALIDATION_FAILED',\n\t\t\t\t\t\t\tcause: error\n\t\t\t\t\t\t});\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t],\n\t\tbeforeRetry: [\n\t\t\t({error, retryCount}) => {\n\t\t\t\t// Observable in beforeRetry hooks\n\t\t\t\tif (isForceRetryError(error)) {\n\t\t\t\t\tconsole.log(`Forced retry #${retryCount}: ${error.message}`);\n\t\t\t\t\t// Example output: \"Forced retry #1: Forced retry: RATE_LIMIT\"\n\t\t\t\t}\n\t\t\t}\n\t\t]\n\t}\n});\n\nconst response = await api.get('https://example.com/api');\n```\n*/\nexport const retry = (options?: ForceRetryOptions) => new RetryMarker(options)\n\n// Ky reads these again for every attempt, so a `beforeRetry` hook can change them without rebuilding the request.\nexport const beforeRetryOptionKeys = ['onUploadProgress', 'onDownloadProgress', 'timeout', 'fetch', 'throwHttpErrors'] as const;"
+        }
+      ]
     },
     {
       "kind": "formatter",
       "name": "black (line length 40)",
-      "n": 28,
+      "n": 45,
       "langs": [
         "Python"
       ],
       "text": {
-        "changed": 15,
+        "changed": 21,
         "renamed": 0
       },
       "structural": {
-        "changed": 0,
+        "changed": 1,
         "renamed": 0
       },
-      "misses": []
+      "misses": [
+        {
+          "repo": "requests",
+          "file": "src/requests/utils.py",
+          "lines": [
+            920,
+            926
+          ],
+          "verdict": "changed",
+          "before": "    :param request: Request or PreparedRequest\n    :param proxies: A dictionary of schemes or schemes and hosts to proxy URLs\n    :param trust_env: Boolean declaring whether to trust environment configs\n    :rtype: dict\n    \"\"\"\n    proxies = proxies if proxies is not None else {}",
+          "after": "(whole file reformatted)"
+        }
+      ]
     },
     {
       "kind": "formatter",
       "name": "black (line length 120)",
-      "n": 26,
+      "n": 43,
       "langs": [
         "Python"
       ],
       "text": {
-        "changed": 0,
+        "changed": 4,
         "renamed": 0
       },
       "structural": {
@@ -706,7 +932,7 @@
     {
       "kind": "formatter",
       "name": "gofmt (after re-indenting with spaces)",
-      "n": 20,
+      "n": 17,
       "langs": [
         "Go"
       ],

@@ -33,7 +33,8 @@ const DEFAULT_CONFIG = {
   //                           as changes (JS/TS, Python, Java, Go, C#, Kotlin, Rust, … – other files use text)
   //            "text"       – compare lines of text (whitespace-insensitive), as before v0.6
   //   renames: what a consistent rename of variables inside a lock means: "allow" | "warn" | "ask" | "block"
-  matching: { mode: 'structural', renames: 'warn' },
+  //   moves:   a lock's code moved, unchanged, to another file in the same change: "review" (owner approves) | "warn"
+  matching: { mode: 'structural', renames: 'warn', moves: 'review' },
   // Test-linked locks (see src/tests.js). run: run each changed lock's test in `fixlock check` (or pass
   // --run-tests). satisfies: a passing, unchanged test counts as approval. commands: { ".py": "… {files}" }.
   tests: { run: false, satisfies: true, timeout: 600, commands: {} },

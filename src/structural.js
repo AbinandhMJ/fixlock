@@ -77,6 +77,8 @@ function code(s, spec, opts = {}) {
     }
   };
   const newline = () => { line++; lineBegin = i + 1; lineStart = true; };
+  const colHere = () => { let col = 0; for (let k = lineBegin; k < n && (s[k] === ' ' || s[k] === '\t'); k++) col += s[k] === '\t' ? 4 : 1; return col; };
+  const opened = []; // indentation of the line each open bracket is on (indentation languages)
   const lineCommentOk = (p) => {
     if (p === '#' && spec.id === 'php' && s[i + 1] === '[') return false;            // PHP 8 attribute
     if (p === '#' && spec.hashSpace) return i === lineBegin || /\s/.test(s[i - 1]) || s[i - 1] === ';';
@@ -97,6 +99,21 @@ function code(s, spec, opts = {}) {
     // Rust: a backslash at the end of a line skips the newline and the next line's indentation
     if (spec.id === 'rust') v = v.replace(/\\\n[ \t]*/g, '');
     push('str', (prefix.tag || '') + v.replace(/\\(["'`])/g, '$1'), at);
+  };
+  // JS/TS template literals: `text ${expr} text`. The text parts are strings; the expressions are code,
+  // which may hold strings and templates of their own. Read as one string, a nested template would end the
+  // outer one early and turn the rest of the file inside out (code read as text and text as code).
+  const tpl = []; let braces = 0;
+  const readTemplate = () => {
+    const at = line; let v = '';
+    while (i < n && s[i] !== '`' && !(s[i] === '$' && s[i + 1] === '{')) {
+      if (s[i] === '\\' && i + 1 < n) { v += s[i] + s[i + 1]; if (s[i + 1] === '\n') { line++; lineBegin = i + 2; } i += 2; continue; }
+      if (s[i] === '\n') { line++; lineBegin = i + 1; }
+      v += s[i]; i++;
+    }
+    push('str', v.replace(/\\(["'`$])/g, '$1'), at);
+    if (i < n && s[i] === '$') { push('op', '${'); i += 2; tpl.push(braces); return; }
+    if (i < n) i++; // closing backtick
   };
   const readUntil = (close, tag) => { // raw strings: content up to `close`, no escapes
     const at = line; let v = '';
@@ -125,7 +142,18 @@ function code(s, spec, opts = {}) {
       const lc = spec.line.find((p) => s.startsWith(p, i) && lineCommentOk(p));
       if (lc) { while (i < n && s[i] !== '\n') i++; continue; }
     }
-    if (lineStart) { if (spec.indent && depth === 0 && !text) indentHere(); lineStart = false; }
+    if (lineStart) {
+      // A snippet may leave out a line holding only ")" (lines of punctuation aren't stored), so a bracket
+      // seems to stay open and indentation stops counting. A line that starts left of where the open bracket's
+      // line started (or level with it, on a statement keyword) can't be inside that bracket: close it.
+      if (spec.indent && depth > 0 && !text && opened.length) {
+        const col = colHere();
+        const kw = /^(except|else|elif|finally|return|raise|if|for|while|with|def|class|try|import|from|pass|break|continue|yield|async|await)\b/.test(s.slice(i, i + 9));
+        while (opened.length && (col < opened[opened.length - 1] || (kw && col === opened[opened.length - 1])) && !')]}'.includes(ch)) { opened.pop(); depth = Math.max(0, depth - 1); }
+      }
+      if (spec.indent && depth === 0 && !text) indentHere();
+      lineStart = false;
+    }
     if (!text) {
       // raw / special strings
       let m;
@@ -144,6 +172,7 @@ function code(s, spec, opts = {}) {
         if (cm) { push('str', 'c:' + cm[1]); i += cm[0].length; continue; }
         push('op', "'"); i++; continue; // Rust lifetime ('a)
       }
+      if (spec.template && ch === '`') { i++; readTemplate(); continue; }
       const mq = spec.multiline.find((q) => q.length > 1 && s.startsWith(q, i));
       if (mq) { readString(mq, {}, true); continue; }
       // regex literals (JS/TS): /…/flags where an expression can start, so quotes inside aren't strings
@@ -194,8 +223,10 @@ function code(s, spec, opts = {}) {
     }
     // operators and punctuation
     const op = OPS.find((o) => s.startsWith(o, i)) || ch;
-    if ('([{'.includes(op)) depth++;
-    else if (')]}'.includes(op)) depth = Math.max(0, depth - 1);
+    if (op === '}' && tpl.length && tpl[tpl.length - 1] === braces) { tpl.pop(); push('op', '}'); i++; readTemplate(); continue; }
+    if (op === '{') braces++; else if (op === '}') braces = Math.max(0, braces - 1);
+    if ('([{'.includes(op)) { depth++; if (spec.indent) opened.push(colHere()); }
+    else if (')]}'.includes(op)) { depth = Math.max(0, depth - 1); if (spec.indent) opened.pop(); }
     push('op', op); i += op.length;
   }
   return out;
@@ -334,6 +365,12 @@ function regexCanStart(prev) {
 
 function skippable(t) { return t.k === 'op' && SKIPPABLE.has(t.v); }
 
+// Whether a name is a variable ("id") or a fixed field name ("prop") depends on the token before it. A
+// snippet that starts with "enabled: true," has no "{" or "," before it, so read alone it says "id" where
+// the file says "prop". The same name in both is the same code, so the two kinds match when the text does.
+const named = (k) => k === 'id' || k === 'prop';
+const sameKind = (a, b) => a.k === b.k || (named(a.k) && named(b.k));
+
 /**
  * Try to find `need` (snippet tokens) in `have` (file tokens) starting at file index `start`.
  * Tokens must appear in order; between them the file may only contain skippable punctuation.
@@ -349,8 +386,8 @@ function matchAt(need, have, start, rename) {
     while (j < have.length && skippable(have[j]) && !(skippable(a) && have[j].v === a.v)) j++;
     if (j >= have.length) { if (skippable(a)) continue; return null; }
     const b = have[j];
-    if (a.k === b.k && a.v === b.v && !(rename && a.k === 'id' && fwd.has(a.v) && fwd.get(a.v) !== b.v)) {
-      if (a.k === 'id') { if (back.has(b.v) && back.get(b.v) !== a.v) return null; fwd.set(a.v, b.v); back.set(b.v, a.v); }
+    if (sameKind(a, b) && a.v === b.v && !(rename && a.k === 'id' && b.k === 'id' && fwd.has(a.v) && fwd.get(a.v) !== b.v)) {
+      if (a.k === 'id' && b.k === 'id') { if (back.has(b.v) && back.get(b.v) !== a.v) return null; fwd.set(a.v, b.v); back.set(b.v, a.v); }
       last = j; j++; continue;
     }
     if (rename && a.k === 'id' && b.k === 'id') {
@@ -370,7 +407,7 @@ function findAll(need, have, rename, accept) {
   const rest = need.slice(first);
   const out = [];
   for (let j = 0; j < have.length; j++) {
-    if (have[j].k !== need[first].k) continue;
+    if (!sameKind(have[j], need[first])) continue;
     if (!rename && have[j].v !== need[first].v) continue;
     const m = matchAt(rest, have, j, rename);
     if (!m) continue;

@@ -24,7 +24,7 @@ All settings live in `.fixlock/config.json`. `init` writes it; you can edit it b
   "protectedPaths": [],
   "changelog": true,
   "ignoreTrivialLines": true,
-  "matching": { "mode": "structural", "renames": "warn" }
+  "matching": { "mode": "structural", "renames": "warn", "moves": "review" }
 }
 ```
 
@@ -82,6 +82,7 @@ How locks are compared with the current code.
 |---|---|---|
 | `mode` | `structural` | `structural` compares tokens, so formatting, comments, quote style, semicolons, trailing commas and line wrapping are ignored. Used for JS/TS, Python, Java, Go, C#, Kotlin, Rust, C/C++, Swift, PHP, Ruby and similar; other files fall back to text. `text` compares lines of text (whitespace-insensitive), as before v0.6. |
 | `renames` | `warn` | What a consistent rename of variables inside a lock means: `allow` (ignore it), `warn` (report, don't block), `ask` / `block` (treat it like a change: the AI asks first and the PR needs approval). Renaming a field or object key is always a change. |
+| `moves` | `review` | What it means when a locked fix leaves its file and turns up, unchanged, in another file the same PR adds or edits (a refactor that splits a module). The check reports it as a move, with where the code went, instead of a removal. `review`: the owner still approves, because moved code may no longer run. `warn`: report it, don't block. A fix that is moved *and* edited is a change either way. |
 
 ## `tests`
 
@@ -115,6 +116,36 @@ How locks are compared with the current code.
 ## `tracker`
 
 See [Issue trackers](trackers.md). Tokens are never stored here.
+
+## `override` (emergency override)
+
+Off unless you turn it on. For the night a fix has to ship and nobody who can approve the lock is reachable.
+
+```json
+"override": { "enabled": true, "label": "fixlock-override", "who": "team" }
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Turn the override on. Like every setting, it's read from the base branch, so a PR can't turn it on for itself. |
+| `label` | `fixlock-override` | The PR label that asks for it. For the GitHub App to re-check when it's added, keep "fixlock" in the name. |
+| `who` | `team` | Who may use it: `team` (any PR author on the fixlock team) or `leads`. |
+
+The PR needs the label **and** a line `fixlock-override: <why this can't wait>` in its description. Locked changes that still need approval then pass as **Overridden**. The PR comment and the check start with an *emergency override used* banner saying who, why and which locks, and alerts go out (`overridden`). That comment is the audit record. Owners review the change after the merge and restore or relock each fix. Changes to the locks themselves, to fixlock's settings and rules, and to the CI workflow can't be overridden.
+
+With the GitHub Action, add `labeled`, `unlabeled` and `edited` to the workflow's `pull_request` types so adding the label re-runs the check:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+```
+
+## `onError`
+
+What happens when the check itself can't run (a broken lock in the registry, an unreadable file): `"block"` (default for the CLI and the Action: the check fails) or `"allow"` (the check passes with a warning). The GitHub App's default is a neutral check, which doesn't block a merge; `"block"` makes it fail. Read from the base branch, so a PR can't set it and then break the check on purpose.
+
+A base branch that isn't in the checkout always stops the check: without it, fixlock would compare the PR with its own locks. In GitHub Actions, check out with `fetch-depth: 0`.
 
 ## Other
 

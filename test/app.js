@@ -220,6 +220,9 @@ function pullRequest(n = 7, head = 'h1', author = 'abi') {
   setFiles('acme/bad@z0', { '.fixlock/config.json': CONFIG, '.fixlock/registry.json': '{oops' });
   await send('pull_request', { action: 'opened', installation: { id: 99 }, repository: { full_name: 'acme/bad' }, pull_request: { ...pullRequest(1, 'z1'), base: { ref: 'main', sha: 'z0', repo: { full_name: 'acme/bad' } }, head: { ref: 'f', sha: 'z1', repo: { full_name: 'acme/bad' } } } });
   ok(lastCheck().conclusion === 'neutral' && /registry\.json is not valid JSON/.test(lastCheck().output.summary), 'invalid registry: neutral check with the reason');
+  setFiles('acme/bad2@y0', { '.fixlock/config.json': JSON.stringify({ ...JSON.parse(CONFIG), onError: 'block' }), '.fixlock/registry.json': '{oops' });
+  await send('pull_request', { action: 'opened', installation: { id: 99 }, repository: { full_name: 'acme/bad2' }, pull_request: { ...pullRequest(1, 'y1'), base: { ref: 'main', sha: 'y0', repo: { full_name: 'acme/bad2' } }, head: { ref: 'f', sha: 'y1', repo: { full_name: 'acme/bad2' } } } });
+  ok(lastCheck().conclusion === 'failure' && /onError/.test(lastCheck().output.summary), 'onError "block" on the base: a check that cannot run fails');
 
   // 11. Events that shouldn't do anything
   const n = gh.st.checkRuns.length;
@@ -247,6 +250,28 @@ function pullRequest(n = 7, head = 'h1', author = 'abi') {
   setFiles('acme/nogh@n1', { ...base, 'pay.py': PAY_REVERTED });
   await send('pull_request', { action: 'opened', installation: { id: 99 }, repository: { full_name: 'acme/nogh' }, pull_request: { ...pullRequest(11, 'n1'), base: { ref: 'main', sha: 'n0', repo: { full_name: 'acme/nogh' } }, head: { ref: 'f', sha: 'n1', repo: { full_name: 'acme/nogh' } } } });
   ok(lastCheck().conclusion === 'failure' && /has no GitHub or GitLab username/.test(lastCheck().output.summary) && /fixlock team add --name "Ravi" --github <username>/.test(lastCheck().output.summary), 'owner without a GitHub username: the check explains why nobody can approve and how to fix it');
+
+  // 14. The fix moved, unchanged, to another file in the PR: the App reports a move, like the CLI
+  setFiles('acme/mv@m0', base);
+  setFiles('acme/mv@m1', { ...base, 'pay.py': PAY_REVERTED, 'refunds.py': PAY_BASE });
+  gh.st.prFiles = [{ filename: 'pay.py', status: 'modified' }, { filename: 'refunds.py', status: 'added' }];
+  await send('pull_request', { action: 'opened', installation: { id: 99 }, repository: { full_name: 'acme/mv' }, pull_request: { ...pullRequest(12, 'm1'), base: { ref: 'main', sha: 'm0', repo: { full_name: 'acme/mv' } }, head: { ref: 'f', sha: 'm1', repo: { full_name: 'acme/mv' } } } });
+  ok(lastCheck().conclusion === 'failure' && /Moved, unchanged, to `refunds\.py`/.test(lastCheck().output.summary) && !/Removed\/rewritten/.test(lastCheck().output.summary), 'moved code: the App says where it went instead of "removed"');
+
+  // 15. Emergency override: only when the base branch turns it on; label + reason; loud comment
+  const ovCfg = JSON.stringify({ ...JSON.parse(CONFIG), override: { enabled: true } });
+  setFiles('acme/ov@o0', { ...base, '.fixlock/config.json': ovCfg });
+  setFiles('acme/ov@o1', { ...base, '.fixlock/config.json': ovCfg, 'pay.py': PAY_REVERTED });
+  gh.st.prFiles = [{ filename: 'pay.py', status: 'modified' }];
+  const ovPr = (labels, body) => ({ ...pullRequest(13, 'o1'), labels: labels.map((name) => ({ name })), body, base: { ref: 'main', sha: 'o0', repo: { full_name: 'acme/ov' } }, head: { ref: 'f', sha: 'o1', repo: { full_name: 'acme/ov' } } });
+  await send('pull_request', { action: 'opened', installation: { id: 99 }, repository: { full_name: 'acme/ov' }, pull_request: ovPr([], '') });
+  ok(lastCheck().conclusion === 'failure', 'override on, no label: blocked');
+  await send('pull_request', { action: 'labeled', label: { name: 'fixlock-override' }, installation: { id: 99 }, repository: { full_name: 'acme/ov' }, pull_request: ovPr(['fixlock-override'], 'fixlock-override: the ledger is down and Ravi is offline') });
+  ok(lastCheck().head_sha === 'o1' && lastCheck().conclusion === 'success' && /Emergency override/.test(lastCheck().output.title)
+    && /@abi merged past 1 locked change/.test(lastCheck().output.summary) && /the ledger is down/.test(lastCheck().output.summary), 'adding the override label re-checks the PR, which passes with the audit note');
+  const runsBefore = gh.st.checkRuns.length;
+  await send('pull_request', { action: 'labeled', label: { name: 'bug' }, installation: { id: 99 }, repository: { full_name: 'acme/ov' }, pull_request: ovPr(['bug'], '') });
+  ok(gh.st.checkRuns.length === runsBefore, 'other labels do not re-check the PR');
 
   console.log(`GITHUB APP PASS (${passed} checks)`);
 })().catch((e) => { console.error(e); console.error('GITHUB APP FAIL'); process.exit(1); });

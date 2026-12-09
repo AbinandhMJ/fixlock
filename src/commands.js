@@ -159,6 +159,17 @@ function cmdRemove(args) {
 }
 
 /** fixlock why <file>[:line] — what is locked here and who owns it. */
+/** A regular file's text, read through one handle (so it can't change between the check and the read); null if not a file or over 2 MB. */
+function readSmallFile(p) {
+  let fd;
+  try {
+    fd = fs.openSync(p, 'r');
+    const st = fs.fstatSync(fd);
+    if (!st.isFile() || st.size > 2 * 1024 * 1024) return null;
+    return fs.readFileSync(fd, 'utf8');
+  } catch { return null; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* closed */ } }
+}
+
 /* ---------------- test-linked locks ---------------- */
 const isoDate = (d) => {
   const m = /^\d{4}-\d{2}-\d{2}$/.exec(String(d || '').trim());
@@ -216,8 +227,8 @@ function cmdTest(args) {
 /* ---------------- lock lifecycle ---------------- */
 
 /**
- * fixlock relock <id…> | --changed [--lines a-b] [-m "why"]: after an approved change, lock the lines that
- * now hold the fix. Without --lines, fixlock takes the stretch of the file between the first and last
+ * fixlock relock <id…> | --changed [--lines a-b | --file path] [-m "why"]: after an approved change, lock the
+ * lines that now hold the fix. Code moved, unchanged, to another file is found there and the lock follows it. Without --lines, fixlock takes the stretch of the file between the first and last
  * locked lines it can still find. The old lines are kept in the lock's history.
  */
 function cmdRelock(args) {
@@ -228,17 +239,50 @@ function cmdRelock(args) {
   const maxLines = Math.max(40, (cfg.autoLock || {}).maxLines || 40);
   const all = !!(args.changed || args.all);
   const ids = all ? reg.locks.map((l) => l.id) : args._;
-  if (!ids.length) throw new Error('Usage: fixlock relock <id…> [--lines 12-18] [-m "why"]   or   fixlock relock --changed');
+  if (!ids.length) throw new Error('Usage: fixlock relock <id…> [--lines 12-18 | --file path] [-m "why"]   or   fixlock relock --changed');
   if (args.lines && ids.length !== 1) throw new Error('--lines works with one lock at a time.');
   const done = [];
   const skipped = [];
+  if (args.file && ids.length !== 1) throw new Error('--file works with one lock at a time.');
+  let tracked = null; // git ls-files, read once when a lock has to be looked for in other files
   for (const id of ids) {
     const lock = findLock(reg, id);
-    const abs = path.join(root, lock.file);
-    const content = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null;
-    if (content === null) { skipped.push(`${lock.id}: ${lock.file} is gone. Lock its new place with fixlock mark, then fixlock remove ${lock.id}.`); continue; }
+    let abs = path.join(root, lock.file);
+    let content = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null;
+    const mode = (cfg.matching || {}).mode;
+    const here = content !== null && L.verifyLock(lock, content, { mode, file: lock.file }).status !== 'changed';
+    // Code moved to another file: follow it when its code is there unchanged (--file says where to look).
+    if (!here && !args.lines && (content === null || !L.locate(lock, content.split('\n')).length || args.file)) {
+      if (tracked === null && !args.file) tracked = (g.git(['ls-files'], { allowFail: true }) || '').split('\n').filter(Boolean);
+      const names = args.file ? [L.repoRel(root, path.resolve(process.cwd(), String(args.file)))] : tracked;
+      const fam = require('./structural').family(lock.file);
+      const ext = path.extname(lock.file);
+      const hits = [];
+      for (const file of names) {
+        if (file === lock.file || hits.length > 1) continue;
+        if (!args.file && (fam ? require('./structural').family(file) !== fam : path.extname(file) !== ext)) continue;
+        const text = readSmallFile(path.join(root, file));
+        if (text === null) continue;
+        const at = L.findElsewhere(lock, [{ file, content: text }], { mode });
+        if (at) hits.push(at);
+      }
+      if (hits.length === 1) {
+        const from = lock.file;
+        abs = path.join(root, hits[0].file);
+        content = fs.readFileSync(abs, 'utf8');
+        lock.history = [...(lock.history || []), { date: new Date().toISOString().slice(0, 10), snippet: lock.snippet, file: from, by: team.handle(me) || me.name || '', reason: args.m || `moved from ${from}` }].slice(-10);
+        lock.file = hits[0].file;
+        delete lock.siblings;
+        L.withCopies(lock, content);
+        done.push(`${lock.id}  ${lock.file}:${hits[0].lines[0]}-${hits[0].lines[1]}  ${lock.title}  (moved from ${from})`);
+        continue;
+      }
+      if (hits.length > 1) { skipped.push(`${lock.id}: its code is in several files (${hits.map((h) => h.file).join(', ')}, …). Say which: fixlock relock ${lock.id} --file <path>`); continue; }
+      if (args.file) { skipped.push(`${lock.id}: its code isn't in ${names[0]} unchanged. Point at the lines instead: fixlock mark ${names[0]} <start>-<end>, then fixlock remove ${lock.id}.`); continue; }
+    }
+    if (content === null) { skipped.push(`${lock.id}: ${lock.file} is gone and its code isn't anywhere else unchanged. Lock its new place with fixlock mark, then fixlock remove ${lock.id}.`); continue; }
     const lines = content.split('\n').map((l) => l.replace(/\r$/, ''));
-    const v = L.verifyLock(lock, content, { mode: (cfg.matching || {}).mode, file: lock.file });
+    const v = L.verifyLock(lock, content, { mode, file: lock.file });
     if (v.status === 'intact' && !args.lines) { if (!all) skipped.push(`${lock.id}: already intact, nothing to re-lock.`); continue; }
     let start;
     let end;
@@ -375,7 +419,10 @@ function cmdStatus(args) {
     const text = stdin !== null ? stdin : fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null;
     const lines = text === null ? [] : text.split('\n');
     for (const lock of reg.locks.filter((l) => l.file === file)) {
-      const v = L.verifyLock(lock, text, { mode: (cfg.matching || {}).mode, file });
+      let v = L.verifyLock(lock, text, { mode: (cfg.matching || {}).mode, file });
+      if (v.status === 'changed' && text !== null && !lock.match && (cfg.matching || {}).mode !== 'text' && L.textOnly(lock, g.fileAtRef('HEAD', file))) {
+        v = L.verifyLock({ ...lock, match: 'text' }, text, { file });
+      }
       const at = text === null ? [] : L.locate(lock, lines);
       locks.push({
         id: lock.id, type: lock.type, title: lock.title, reason: lock.reason || '', file, issue: lock.issue || null, test: lock.test || null,
@@ -501,6 +548,11 @@ async function cmdCheck(args) {
     return;
   }
   const base = args.base || process.env.FIXLOCK_BASE || (gl && process.env[hostMod.baseVar] ? `origin/${process.env[hostMod.baseVar]}` : 'origin/main');
+  // A base that isn't there (a shallow checkout, a typo) would quietly check the PR against its own locks
+  // and settings, which the PR can edit. Stop instead (onError decides whether that fails the PR).
+  if (!staged && !g.git(['rev-parse', '--verify', '--quiet', `${base}^{commit}`], { allowFail: true })) {
+    throw new Error(`base "${base}" isn't in this checkout, so the PR can't be compared with it. In CI, fetch the full history (GitHub Actions: actions/checkout with fetch-depth: 0), or pass --base <branch>.`);
+  }
   // In CI the locks and settings come from the base branch, so a PR can't switch its own check off by
   // editing .fixlock/; what it changes there is a finding of its own (policy.js). Locally (--staged), and in
   // the PR that sets fixlock up (no settings on the base yet), the working tree's are used.
@@ -522,7 +574,14 @@ async function cmdCheck(args) {
   // Locks that don't record their look-alike siblings: count them in the base version of the file.
   const goodRef = staged ? 'HEAD' : base;
   const good = (file) => g.git(['show', `${goodRef}:${file}`], { allowFail: true });
-  findings.push(...await E.lockFindings(cfg, reg, { read, good, renames }));
+  // Files the change adds or edits: a lock whose code left its file is looked for there (moved code).
+  let touched = [];
+  try {
+    touched = staged
+      ? (g.git(['diff', '--cached', '--name-only', '--diff-filter=AMR']) || '').split('\n').filter(Boolean)
+      : g.changedFiles(base).filter((ch) => ch.status !== 'D').map((ch) => ch.file);
+  } catch { /* no base */ }
+  findings.push(...await E.lockFindings(cfg, reg, { read, good, renames, touched }));
 
   // Rules (policy as code): changes under a rule's paths need a lead's (or its approvers') approval;
   // "aiOnly" rules only count files changed by AI-written commits (author / Co-authored-by trailers).
@@ -599,6 +658,14 @@ async function cmdCheck(args) {
     }
   }
 
+  // Emergency override (off unless the team turns it on): a labelled PR with a reason passes, loudly.
+  if (!staged && blocking.length && (cfg.override || {}).enabled) {
+    const ev = prEvent();
+    const ov = E.applyOverride(cfg, findings, { labels: ((ev && ev.labels) || []).map((l) => l.name || l), body: ev && ev.body, author });
+    if (ov && ov.refused) findings.push({ kind: 'note', msg: ov.refused });
+    blocking = findings.filter((f) => f.status === 'blocked');
+  }
+
   // AI lock judgment: advice next to each changed lock that still needs a person. Never changes the result.
   if (!staged && (args.judge || (cfg.judge || {}).enabled)) {
     const n = await require('./judge').judgeFindings(cfg, findings, read, L, { log: (id) => { if (!args.json) console.log(c.dim(`Asking the AI reviewer about ${id}...`)); } });
@@ -629,12 +696,20 @@ async function cmdCheck(args) {
   process.exitCode = blocking.length && !staged ? 1 : (blocking.length && args.strict ? 1 : 0);
 }
 
+/** The pull request from the CI event (GitHub Actions: GITHUB_EVENT_PATH), or null. */
+function prEvent() {
+  if (!process.env.GITHUB_EVENT_PATH) return null;
+  try { return JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request || null; } catch { return null; }
+}
+
 function report(cfg, reg, findings, { base, staged, appr, strict }) {
   console.log(c.bold(`fixlock check  (${staged ? 'staged changes' : 'base ' + base}, ${reg.locks.length} locks)\n`));
   if (!findings.length) return console.log(c.green('✔ Clean — every locked fix and feature is intact, no working code rewritten.'));
   if (appr.error) console.log(c.yellow(`! Could not read PR approvals: ${appr.error}\n`));
   for (const f of findings) {
     if (f.kind === 'path') { console.log(`${c.yellow('PATH')}  ${f.msg}`); continue; }
+    if (f.kind === 'note') { console.log(`${c.yellow('NOTE')}  ${f.msg}`); continue; }
+    if (f.kind === 'override') { console.log(c.yellow(`${c.bold('EMERGENCY OVERRIDE')} by @${f.by}: ${f.ids.join(', ')} pass without their owners' approval.\n    why: ${f.reason}\n`)); continue; }
     if (f.kind === 'stable') { console.log(`${c.yellow('REWRITE')}  ${f.msg}`); f.sum.sample.forEach((l) => console.log(c.dim(`    - ${l}`))); continue; }
     if (f.kind === 'rule') {
       console.log(`${f.status === 'approved' ? c.green('APPROVED') : c.red('RULE')}  ${f.msg}`);
@@ -644,11 +719,12 @@ function report(cfg, reg, findings, { base, staged, appr, strict }) {
       continue;
     }
     const owner = team.handle(team.find(cfg, f.lock.owner)) || f.lock.owner;
-    const tag = { blocked: c.red('LOCKED'), approved: c.green('APPROVED'), warn: c.yellow('WARNING'), satisfied: c.green('TEST OK') }[f.status];
+    const tag = { blocked: c.red('LOCKED'), approved: c.green('APPROVED'), warn: c.yellow('WARNING'), satisfied: c.green('TEST OK'), overridden: c.yellow('OVERRIDDEN') }[f.status];
     console.log(`${tag}  ${f.lock.id} "${f.lock.title}" (${f.lock.type}, owner ${owner}) — ${f.deleted ? 'file deleted: ' : ''}${f.file}`);
     if (f.lock.reason && f.lock.reason !== f.lock.title) console.log(c.dim(`    why: ${f.lock.reason}`));
     if (f.note) console.log(c.dim(`    ${f.note}${f.registry ? ': the locked code would be unprotected after the merge' : ''}`));
-    for (const l of f.missing) console.log(c.dim(`    - ${l.trim()}`));
+    if (f.movedTo) console.log(c.cyan(`    moved, unchanged, to ${f.movedTo.file}:${f.movedTo.lines[0]}-${f.movedTo.lines[1]}. Check it still runs there, then: fixlock relock ${f.lock.id}`));
+    else for (const l of f.missing) console.log(c.dim(`    - ${l.trim()}`));
     if (f.copies) console.log(c.dim(`    this code appeared ${f.copies.expected} times in the file; only ${f.copies.found} identical copies are left`));
     if (f.renamed && f.renamed.length) console.log(c.dim(`    renamed (logic kept): ${f.renamed.map(([a, b]) => `${a} → ${b}`).join(', ')}`));
     if (f.test) console.log((f.test.status === 'failed' ? c.red : f.test.status === 'passed' ? c.green : c.yellow)(`    ${E.testNote(f.test).replace(/\*\*|`/g, '')}`));

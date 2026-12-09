@@ -17,8 +17,10 @@ const expired = (lock, on = today()) => !!lock.expires && lock.expires < on;
  * good(file)  → known-good (base) content; only asked for locks that don't record their siblings
  * renames     → { oldPath: newPath } so a lock follows its file
  * only        → optional Set of paths: check just the locks in these files (or renamed from them)
+ * touched     → paths the change adds or edits: a lock whose code left its file is looked for there, so
+ *               code moved, unchanged, to another file is reported as a move ("movedTo") and not a removal
  */
-async function lockFindings(cfg, reg, { read, good, renames = {}, only = null }) {
+async function lockFindings(cfg, reg, { read, good, renames = {}, only = null, touched = [] }) {
   const match = cfg.matching || {};
   const findings = [];
   for (const lock of reg.locks) {
@@ -26,8 +28,23 @@ async function lockFindings(cfg, reg, { read, good, renames = {}, only = null })
     if (only && !only.has(lock.file) && !only.has(target)) continue;
     const content = await read(target);
     const before = lock.siblings === undefined && content !== null && good ? await good(lock.file) : undefined;
-    const v = L.verifyLock(lock, content, { mode: match.mode, file: target, before });
-    if (v.status === 'changed') findings.push({ kind: 'lock', lock, file: target, missing: v.missing, renamed: [], copies: v.copies || null, deleted: content === null, expired: expired(lock) });
+    let v = L.verifyLock(lock, content, { mode: match.mode, file: target, before });
+    // Older locks on lines the structural engine can't read alone (inside a multi-line string or comment):
+    // if it can't see them in the known-good code either, compare them as text.
+    if (v.status === 'changed' && content !== null && good && !lock.match && match.mode !== 'text') {
+      const base = before !== undefined ? before : await good(lock.file);
+      if (L.textOnly(lock, base)) v = L.verifyLock({ ...lock, match: 'text' }, content, { file: target });
+    }
+    if (v.status === 'changed') {
+      const f = { kind: 'lock', lock, file: target, missing: v.missing, renamed: [], copies: v.copies || null, deleted: content === null, expired: expired(lock) };
+      if (!v.copies && touched.length) {
+        const cands = [];
+        for (const file of touched.slice(0, 300)) if (file !== target && L.toPosix(file) !== target) cands.push({ file, content: await read(file) });
+        const at = L.findElsewhere(lock, cands, { mode: match.mode });
+        if (at) f.movedTo = at;
+      }
+      findings.push(f);
+    }
     else if (v.status === 'renamed' && match.renames !== 'allow') findings.push({ kind: 'lock', lock, file: target, missing: [], renamed: v.renames, deleted: false, expired: expired(lock) });
   }
   return findings;
@@ -43,7 +60,8 @@ function pathFindings(cfg, changes) {
   return out;
 }
 
-const renameWarnOnly = (cfg, f) => f.renamed && f.renamed.length && ((cfg.matching || {}).renames || 'warn') === 'warn';
+const renameWarnOnly = (cfg, f) => (f.renamed && f.renamed.length && ((cfg.matching || {}).renames || 'warn') === 'warn')
+  || (f.movedTo && ((cfg.matching || {}).moves || 'review') === 'warn');
 
 /** Lock findings that someone has to approve (so it's worth asking GitHub for the PR's reviews). */
 function needingApproval(cfg, findings) {
@@ -76,6 +94,40 @@ function applyApprovals(cfg, findings, { approvers = new Set(), author = '' } = 
     if (f.status === 'blocked' && !names.length) f.unapprovable = f.approvers.length ? unapprovable(f.approvers) : `Nobody can approve rule "${rules.ruleName(f.rule)}": the team has no lead and the rule lists no approvers.`;
   }
   return findings.filter((f) => f.status === 'blocked');
+}
+
+/**
+ * Emergency override ("break glass"): when nobody who can approve is reachable and a fix has to ship.
+ * Off unless the team turns it on (cfg.override.enabled, read from the base branch, so a PR can't switch
+ * it on for itself). The PR needs the label (default "fixlock-override") AND a line
+ * "fixlock-override: <why>" in its description. Locked changes that still need approval then pass as
+ * "overridden", and the PR comment, the check and the alerts say so loudly, with who and why: that comment
+ * is the audit record. Changes to the locks themselves, rules and the CI workflow can't be overridden.
+ * pr: { labels: [names], body, author }. Returns { by, reason, ids } when used, else null (with .refused).
+ */
+function applyOverride(cfg, findings, pr = {}) {
+  const o = cfg.override || {};
+  if (!o.enabled) return null;
+  const label = String(o.label || 'fixlock-override').toLowerCase();
+  if (!(pr.labels || []).some((l) => String(l).toLowerCase() === label)) return null;
+  const m = /^[ \t>*-]*fixlock-override:[ \t]*(.+)$/im.exec(String(pr.body || ''));
+  const reason = m ? m[1].trim() : '';
+  const by = String(pr.author || '').replace(/^@/, '');
+  const member = cfg.team.find((x) => [x.github, x.gitlab, x.bitbucket].some((u) => u && String(u).toLowerCase() === by.toLowerCase()));
+  let refused = '';
+  if (reason.length < 10) refused = `The PR has the "${label}" label, but its description needs a line "fixlock-override: <why this can't wait>" (at least 10 characters).`;
+  else if (!member) refused = `The "${label}" label was ignored: the PR author${by ? ` @${by}` : ''} isn't on the fixlock team.`;
+  else if ((o.who || 'team') === 'leads' && member.role !== 'lead') refused = `The "${label}" label was ignored: only leads may override, and @${by} is a ${member.role}.`;
+  if (refused) return { refused };
+  const ids = [];
+  for (const f of findings) {
+    if (f.kind !== 'lock' || f.registry || f.status !== 'blocked') continue;
+    f.status = 'overridden'; ids.push(f.lock.id);
+  }
+  if (!ids.length) return null;
+  const used = { by, reason, ids, label };
+  findings.unshift({ kind: 'override', ...used });
+  return used;
 }
 
 /** Who can approve a rule: its approvers (people or usernames), plus the leads unless approval is "approvers". */
@@ -148,9 +200,15 @@ function toMarkdown(cfg, findings, base) {
     for (const f of findings) ok += `- **Test passes: ${f.lock.id}** ${f.lock.title} (${f.lock.type}) — \`${f.file}\`\n  - ${testNote(f.test)}\n`;
     return ok;
   }
-  let md = `### fixlock: ${blocked.length ? `${blocked.length} locked change(s) need approval` : 'review notes'}\n\n`;
+  const ov = findings.find((f) => f.kind === 'override');
+  let md = ov
+    ? `### fixlock: emergency override used\n\n> **@${ov.by} merged past ${ov.ids.length} locked change(s) without their owners' approval** (label \`${ov.label}\`).\n> Why: ${ov.reason.replace(/\n/g, ' ')}\n> Owners: review these changes after the merge, and restore or relock each fix (\`fixlock relock <id>\`).\n\n`
+    : '';
+  md += `### fixlock: ${blocked.length ? `${blocked.length} locked change(s) need approval` : ov ? 'what was overridden' : 'review notes'}\n\n`;
   for (const f of findings) {
+    if (f.kind === 'override') continue;
     if (f.kind === 'path') { md += `- **Warning:** ${f.msg}\n`; continue; }
+    if (f.kind === 'note') { md += `- **Note:** ${f.msg}\n`; continue; }
     if (f.kind === 'stable') { md += `- **Rewrite of working code:** ${f.msg}. Check this was intended.\n`; continue; }
     if (f.kind === 'rule') {
       md += `- **${f.status === 'approved' ? 'Approved' : 'Needs approval'}: rule "${rules.ruleName(f.rule)}"** — ${f.msg}\n`;
@@ -161,12 +219,13 @@ function toMarkdown(cfg, findings, base) {
       else if (f.status === 'blocked') md += `  - **Approve this PR as ${f.approvers.map(team.handle).join(' or ')}** to accept it.\n`;
       continue;
     }
-    const label = { blocked: 'Needs approval', approved: 'Approved', warn: 'Changed', satisfied: 'Test passes' }[f.status];
+    const label = { blocked: 'Needs approval', approved: 'Approved', warn: 'Changed', satisfied: 'Test passes', overridden: 'Overridden' }[f.status];
     md += `- **${label}: ${f.lock.id}** ${f.lock.title} (${f.lock.type}) — \`${f.file}\`\n`;
     if (f.lock.reason && f.lock.reason !== f.lock.title) md += `  - Why it exists: ${f.lock.reason}\n`;
     if (f.indirect) md += `  - The locked lines are unchanged, but other changes in \`${f.file}\` make its test fail: the fix looks switched off.\n`;
     if (f.registry) md += `  - ${f.registry === 'removed' ? 'This PR removes the lock itself' : `This PR changes the lock itself (${f.fields.map((x) => '`' + x + '`').join(', ')})`}, so the locked code would be unprotected after the merge.\n`;
-    if (f.missing.length) md += `  - Removed/rewritten: ${f.missing.map((l) => '`' + l.trim().replace(/`/g, "'") + '`').join(', ')}\n`;
+    if (f.movedTo) md += `  - Moved, unchanged, to \`${f.movedTo.file}\` (lines ${f.movedTo.lines[0]}-${f.movedTo.lines[1]}). Check it still runs where it went; run \`fixlock relock ${f.lock.id}\` in this pull request so the lock follows it.\n`;
+    else if (f.missing.length) md += `  - Removed/rewritten: ${f.missing.map((l) => '`' + l.trim().replace(/`/g, "'") + '`').join(', ')}\n`;
     if (f.renamed && f.renamed.length) md += `  - Renamed inside the lock (logic kept): ${f.renamed.map(([a, b]) => '`' + a + '` → `' + b + '`').join(', ')}\n`;
     if (f.test) md += `  - ${testNote(f.test)}\n`;
     if (f.test && f.test.status === 'failed' && f.test.output) md += `  <details><summary>Test output</summary>\n\n\`\`\`\n${f.test.output.replace(/\`\`\`/g, "'''")}\n\`\`\`\n</details>\n`;
@@ -179,4 +238,4 @@ function toMarkdown(cfg, findings, base) {
   return md;
 }
 
-module.exports = { ruleApprovers, lockFindings, pathFindings, needingApproval, applyApprovals, applyTests, testNote, judgeNote, expired, approvedBy, toMarkdown };
+module.exports = { applyOverride, ruleApprovers, lockFindings, pathFindings, needingApproval, applyApprovals, applyTests, testNote, judgeNote, expired, approvedBy, toMarkdown };

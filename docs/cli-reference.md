@@ -132,7 +132,7 @@ Link the test that proves a lock's fix. `--remove` unlinks it.
 ## Lifecycle
 
 ### `relock <id…>` / `relock --changed`
-After an approved change, lock the lines that hold the fix now. `--lines a-b` (one lock) says exactly which; `-m "…"` records why. Old lines go to the lock's `history`.
+After an approved change, lock the lines that hold the fix now. `--lines a-b` (one lock) says exactly which; `-m "…"` records why. Old lines go to the lock's `history`. When the fix moved, unchanged, to another file, the lock follows it there; if the code is in several files, `--file <path>` says which.
 
 ### `handover <from> <to>`
 Give one person's locks to a teammate. `--remove` also takes them off the team.
