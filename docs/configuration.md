@@ -50,6 +50,15 @@ Team members can also have a `gitlab` username, a `bitbucket` nickname and a `sl
 
 Tool ids to write rules files for: `claude-code`, `codex`, `cursor`, `copilot`, `windsurf`, `gemini`, `cline`, `roo`, `continue`, `aider`, `amazonq`, `junie`. Manage with `npx fixlock tools add|remove`.
 
+## `aiContext`
+
+What the rules files hold. Assistants load them at the start of every session, so they cost tokens every time ([Token usage](token-usage.md)).
+
+| Value | Meaning |
+|---|---|
+| `"compact"` (default) | The rules and an index of locked files (up to 40, then a count). An assistant gets a lock's details when it's about to touch it: from the hook, `fixlock_check_edit` or `fixlock why`. |
+| `"full"` | Every lock, with its reason and the lines it must keep, as before 0.13. The rules grow with every lock. |
+
 ## `stableCode` (working-code guard)
 
 | Field | Default | Meaning |

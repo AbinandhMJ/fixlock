@@ -706,8 +706,18 @@ async function cmdCheck(args) {
 
   // AI lock judgment: advice next to each changed lock that still needs a person. Never changes the result.
   if (!staged && (args.judge || (cfg.judge || {}).enabled)) {
-    const n = await require('./judge').judgeFindings(cfg, findings, read, L, { log: (id) => { if (!args.json) console.log(c.dim(`Asking the AI reviewer about ${id}...`)); } });
-    if (n && !args.json) console.log('');
+    // Reuse answers from the last run on this PR (its comment) or this clone (.git), when nothing changed.
+    let previous = pr ? pr.previous : null;
+    if (process.env.FIXLOCK_PREVIOUS_COMMENT) { try { previous = fs.readFileSync(process.env.FIXLOCK_PREVIOUS_COMMENT, 'utf8'); } catch { /* none */ } }
+    else if (!pr) { try { previous = gl ? await hostMod.previousBody(gl) : ((await githubPr()) || {}).previous; } catch { previous = null; } }
+    const cacheFile = (g.git(['rev-parse', '--git-path', 'fixlock-ai-cache.json'], { allowFail: true }) || '').trim();
+    const J = require('./judge');
+    const r = await J.judgeFindings(cfg, findings, read, L, {
+      good, cache: J.cacheFrom(alerts.readState(previous), cacheFile ? path.resolve(cacheFile) : null),
+      log: (id) => { if (!args.json) console.log(c.dim(`Asking the AI reviewer about ${id}...`)); },
+    });
+    const reused = findings.filter((f) => f.judge && f.judge.cached).length;
+    if (r.judged && !args.json) console.log(c.dim(`AI review: ${r.requests} request(s)${reused ? `, ${reused} answer(s) reused from the last run` : ''}.\n`));
   }
 
   // Tracker: reopen the linked issue for each blocked regression.

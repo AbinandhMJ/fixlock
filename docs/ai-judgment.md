@@ -64,6 +64,17 @@ GitLab: add `ANTHROPIC_API_KEY` as a masked variable and set `FIXLOCK_ARGS: "--j
 | `url` | | API base URL (OpenAI-compatible servers, proxies) |
 | `command` | | For `provider: command` |
 | `timeout` | `60` | Seconds per lock |
-| `maxLines` | `400` | Longer files are sent as this many lines around the lock |
+| `maxLines` | `400` | The most lines sent for one file |
 
 If the model can't be reached, the comment says so and the check result is unchanged.
+
+## What it costs
+
+Each review is paid for with your API key, so fixlock sends as little as it can:
+
+- **The function around the lock**, plus a few lines, not the whole file. A file under 80 lines is sent whole; a lock outside any function gets 40 lines around it.
+- **One request per file.** Several changed locks in the same file are asked about together, with the file's code sent once.
+- **No question twice.** When the same lock and the same code come up again (a second CI run, a re-push that didn't touch that file), the answer is reused: in CI from the previous run's PR comment, locally from `.git/fixlock-ai-cache.json`. The check says how many answers it reused.
+- **Short answers.** The model is asked for one or two sentences of JSON, and the answer is capped at about 200 tokens per lock.
+
+On a pull request rewording 6 locks in 2 files, that's 2 requests and about 1,300 prompt tokens, from 6 requests and about 18,700 before; a second run costs nothing ([Token usage](token-usage.md)).

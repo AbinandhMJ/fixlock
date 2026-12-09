@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-09",
+  "version": "0.12.0",
+  "locks": 100,
+  "rules": {
+    "CLAUDE.md": 345,
+    "AGENTS.md": 325,
+    ".cursor/rules/fixlock.mdc": 370
+  },
+  "mcp": {
+    "session start (instructions + tool list)": 619,
+    "fixlock_why (a file with 9 locks)": 522,
+    "fixlock_check_edit (an edit to a lock)": 194,
+    "fixlock_list (100 locks)": 175,
+    "fixlock_check_staged (clean)": 13
+  },
+  "judge": {
+    "requests, first run": 2,
+    "prompt tokens, first run": 1262,
+    "requests, second run (same code)": 0,
+    "prompt tokens, second run": 0
+  }
+}
