@@ -79,6 +79,7 @@ function code(s, spec, opts = {}) {
   const newline = () => { line++; lineBegin = i + 1; lineStart = true; };
   const colHere = () => { let col = 0; for (let k = lineBegin; k < n && (s[k] === ' ' || s[k] === '\t'); k++) col += s[k] === '\t' ? 4 : 1; return col; };
   const opened = []; // indentation of the line each open bracket is on (indentation languages)
+  const heredocs = []; // pending heredoc terminators, read at the end of the line
   const lineCommentOk = (p) => {
     if (p === '#' && spec.id === 'php' && s[i + 1] === '[') return false;            // PHP 8 attribute
     if (p === '#' && spec.hashSpace) return i === lineBegin || /\s/.test(s[i - 1]) || s[i - 1] === ';';
@@ -124,7 +125,33 @@ function code(s, spec, opts = {}) {
 
   while (i < n) {
     const ch = s[i];
-    if (ch === '\n') { newline(); i++; continue; }
+    if (ch === '\n') {
+      newline(); i++;
+      // Heredoc bodies start on the next line and run to the line holding only the terminator.
+      while (heredocs.length) {
+        const { id, at } = heredocs.shift();
+        let v = '';
+        while (i < n) {
+          let e = s.indexOf('\n', i); if (e === -1) e = n;
+          const row = s.slice(i, e).replace(/\r$/, '');
+          i = Math.min(n, e + 1);
+          if (row.trim() === id || row.trim() === `${id};`) { line++; lineBegin = i; break; }
+          v += row + '\n'; line++; lineBegin = i;
+        }
+        push('str', 'h:' + v, at);
+      }
+      continue;
+    }
+    // Heredoc start (Ruby <<~ID / <<-ID, Perl and shell <<ID / <<'ID', PHP <<<ID): the body is read at the line end.
+    if (spec.heredoc && ch === '<' && s[i + 1] === '<' && !text) {
+      const m = /^<<<?([~-]?)(["']?)([A-Za-z_][A-Za-z0-9_]*)\2/.exec(s.slice(i, i + 80));
+      const prev = out[out.length - 1];
+      const plain = m && !m[1] && !m[2];
+      if (m && (!plain || /^[A-Z_][A-Z0-9_]*$/.test(m[3])) && (!plain || !prev || prev.line < line || (prev.k === 'op' && '=(,'.includes(prev.v)) || prev.k === 'kw' || spec.heredoc === 'any')) {
+        heredocs.push({ id: m[3], at: line });
+        push('op', '<<'); i += m[0].length; continue;
+      }
+    }
     if (ch === ' ' || ch === '\t' || ch === '\f' || ch === '\v') { i++; continue; }
     if (ch === '\\' && s[i + 1] === '\n') { line++; lineBegin = i + 2; i += 2; continue; } // line continuation
     if (!text) {
@@ -177,8 +204,9 @@ function code(s, spec, opts = {}) {
       if (mq) { readString(mq, {}, true); continue; }
       // regex literals (JS/TS): /…/flags where an expression can start, so quotes inside aren't strings
       if (spec.regex && ch === '/' && regexCanStart(out[out.length - 1])) {
-        let j = i + 1; let inClass = false; let ok = false;
-        while (j < n && s[j] !== '\n') {
+        // Ruby and Perl regexes may span lines (/…/x); JS ones can't.
+        let j = i + 1; let inClass = false; let ok = false; let nl = 0;
+        while (j < n && (s[j] !== '\n' || (spec.regexLines && ++nl < 60))) {
           if (s[j] === '\\') { j += 2; continue; }
           if (s[j] === '[') inClass = true;
           else if (s[j] === ']') inClass = false;
@@ -186,8 +214,14 @@ function code(s, spec, opts = {}) {
           j++;
         }
         if (ok) {
-          j++; while (j < n && /[a-z]/i.test(s[j])) j++;
-          push('str', s.slice(i, j)); i = j; continue;
+          j++; const flagsAt = j; while (j < n && /[a-z]/i.test(s[j])) j++;
+          // a regex over several lines only with the "x" (or "m") flag; otherwise a "/" was a division
+          if (s.slice(i, flagsAt).includes('\n') && !/[xm]/.test(s.slice(flagsAt, j))) ok = false;
+        }
+        if (ok) {
+          const at = line;
+          for (let k = i; k < j; k++) if (s[k] === '\n') { line++; lineBegin = k + 1; }
+          push('str', s.slice(i, j), at); i = j; continue;
         }
       }
       // strings (quote style is normalized: 'a' and "a" are the same token)

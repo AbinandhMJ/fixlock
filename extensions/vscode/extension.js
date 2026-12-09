@@ -227,9 +227,31 @@ function needRepo() {
 }
 
 /* ---------------- commands ---------------- */
-async function cmdMark() {
+/** The function, method or class around the cursor, as "Class.method", from the editor's outline. */
+async function symbolAtCursor(ed) {
+  const KINDS = [vscode.SymbolKind.Function, vscode.SymbolKind.Method, vscode.SymbolKind.Class, vscode.SymbolKind.Constructor, vscode.SymbolKind.Interface, vscode.SymbolKind.Struct, vscode.SymbolKind.Enum];
+  let syms;
+  try { syms = await vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider', ed.document.uri); } catch { syms = null; }
+  const pos = ed.selection.active;
+  let best = null;
+  const walk = (list, chain) => {
+    for (const s of list || []) {
+      const range = s.range || (s.location && s.location.range);
+      if (!range || !range.contains(pos)) continue;
+      const here = KINDS.includes(s.kind) ? [...chain, s.name.replace(/\(.*$/, '')] : chain;
+      if (KINDS.includes(s.kind)) best = here;
+      walk(s.children, here);
+    }
+  };
+  walk(syms, []);
+  return best ? best.slice(-2).join('.') : null;
+}
+
+async function cmdMarkSymbol() { return cmdMark({ symbol: true }); }
+
+async function cmdMark(opts = {}) {
   const ed = vscode.window.activeTextEditor;
-  if (!ed || ed.document.uri.scheme !== 'file') return vscode.window.showWarningMessage('Open a file and select the lines that hold the fix.');
+  if (!ed || ed.document.uri.scheme !== 'file') return vscode.window.showWarningMessage(opts.symbol ? 'Open a file and put the cursor inside the function to lock.' : 'Open a file and select the lines that hold the fix.');
   const root = rootFor(ed.document.uri);
   if (!root) return needRepo();
   if (!trusted()) return;
@@ -237,10 +259,12 @@ async function cmdMark() {
   const sel = ed.selection;
   const start = sel.start.line + 1;
   const end = sel.end.character === 0 && sel.end.line > sel.start.line ? sel.end.line : sel.end.line + 1;
+  const symbol = opts.symbol ? await symbolAtCursor(ed) : null;
+  if (opts.symbol && !symbol) return vscode.window.showWarningMessage('fixlock: no function, method or class around the cursor (the editor has no outline for this file). Select the lines and use "Lock selected lines".');
   const type = await vscode.window.showQuickPick([
     { label: '$(bug) Bug fix', value: 'bug', description: 'a fix that must not come back' },
     { label: '$(star) Feature', value: 'feature', description: 'finished behaviour that must not silently change' },
-  ], { title: `Lock lines ${start}-${end}`, placeHolder: 'What are you locking?' });
+  ], { title: symbol ? `Lock ${symbol}` : `Lock lines ${start}-${end}`, placeHolder: 'What are you locking?' });
   if (!type) return;
   const reason = await vscode.window.showInputBox({ title: 'Why does this code exist?', prompt: 'Shown to teammates and AI assistants before they change it', placeHolder: 'e.g. SAP B1 rejects ISO timestamps for DocDate', ignoreFocusOut: true });
   if (!reason) return;
@@ -248,7 +272,7 @@ async function cmdMark() {
   if (title === undefined) return;
   const issue = await vscode.window.showInputBox({ title: 'Linked issue (optional)', placeHolder: 'linear:ENG-12, clickup:abc123, notion:… — leave empty for none', ignoreFocusOut: true });
   if (issue === undefined) return;
-  const args = ['mark', model.relPath(root, ed.document.uri.fsPath), `${start}-${end}`, '-m', reason, '--type', type.value];
+  const args = ['mark', model.relPath(root, ed.document.uri.fsPath), ...(symbol ? ['--symbol', symbol] : [`${start}-${end}`]), '-m', reason, '--type', type.value];
   if (title) args.push('--title', title);
   if (issue) args.push('--issue', issue);
   const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'fixlock: locking…' }, () => runCli(root, args));
@@ -430,7 +454,8 @@ function activate(context) {
     vscode.workspace.onDidSaveTextDocument((d) => savedAt.set(d.uri.toString(), Date.now())),
     vscode.workspace.onDidChangeWorkspaceFolders(() => { watchAllDisks(); updateSetupItem(); }),
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('fixlock')) refreshAll(); }),
-    vscode.commands.registerCommand('fixlock.markSelection', cmdMark),
+    vscode.commands.registerCommand('fixlock.markSelection', () => cmdMark()),
+    vscode.commands.registerCommand('fixlock.markSymbol', cmdMarkSymbol),
     vscode.commands.registerCommand('fixlock.why', cmdWhy),
     vscode.commands.registerCommand('fixlock.listLocks', cmdList),
     vscode.commands.registerCommand('fixlock.discover', cmdDiscover),

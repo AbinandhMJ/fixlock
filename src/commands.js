@@ -96,13 +96,19 @@ function cmdTeam(args) {
 /* ---------------- mark / list / remove / why ---------------- */
 async function cmdMark(args) {
   const [file, range] = args._;
-  if (!file || !range) throw new Error('Usage: fixlock mark <file> <start>[-<end>] -m "why" [--type bug|feature] [--title ".."] [--issue linear:ENG-12] [--owner github] [--test spec] [--expires YYYY-MM-DD]');
-  const [start, end = start] = range.split('-').map((n) => parseInt(n, 10));
+  const symbol = args.symbol && args.symbol !== true ? String(args.symbol) : null;
+  if (!file || (!range && !symbol) || (range && symbol)) throw new Error('Usage: fixlock mark <file> <start>[-<end>] | --symbol <name> -m "why" [--type bug|feature] [--title ".."] [--issue linear:ENG-12] [--owner github] [--test spec] [--expires YYYY-MM-DD]');
   const rel = L.repoRel(s.root(), file);
   const abs = path.join(s.root(), rel);
   if (!fs.existsSync(abs)) throw new Error(`File not found: ${file}`);
   const lines = fs.readFileSync(abs, 'utf8').split('\n');
-  if (!(start >= 1 && end <= lines.length && start <= end)) throw new Error(`Line range ${range} is outside ${rel} (1-${lines.length})`);
+  // --symbol pay | Cart.pay: lock a whole function, class or method, found by name.
+  let start; let end;
+  if (symbol) {
+    ({ start, end } = require('./symbols').findSymbol(lines.join('\n'), rel, symbol));
+    if (end - start + 1 > 400) throw new Error(`${symbol} is ${end - start + 1} lines long (${rel}:${start}-${end}). Lock the lines that hold the fix: fixlock mark ${rel} <start>-<end>`);
+  } else [start, end = start] = range.split('-').map((n) => parseInt(n, 10));
+  if (!(start >= 1 && end <= lines.length && start <= end)) throw new Error(`Line range ${range || `${start}-${end}`} is outside ${rel} (1-${lines.length})`);
   const snippet = lines.slice(start - 1, end).map((l) => l.replace(/\r$/, '')).filter((l) => !L.trivial(l));
   if (!snippet.length) throw new Error('Selected lines are all blank/braces — pick the lines that hold the fix.');
 
@@ -117,13 +123,14 @@ async function cmdMark(args) {
     file: rel, snippet, owner: owner.github || owner.name, issue: args.issue || null, test: args.test || null,
     date: new Date().toISOString().slice(0, 10),
   };
+  if (symbol) lock.symbol = symbol;
   if (args.expires) lock.expires = isoDate(args.expires);
   if (lock.test && !fs.existsSync(path.join(s.root(), L.repoRel(s.root(), lock.test)))) throw new Error(`Test file not found: ${lock.test}`);
   if (lock.test) lock.test = L.repoRel(s.root(), lock.test);
   L.withCopies(lock, lines.join('\n'));
   reg.locks.push(lock);
   s.saveRegistry(reg);
-  console.log(c.green(`✔ ${lock.id} locked`) + ` — ${rel}:${start}-${end}, owner ${team.handle(owner)}, policy ${cfg.policies[type].onEdit}/${cfg.policies[type].approval}`);
+  console.log(c.green(`✔ ${lock.id} locked`) + ` — ${symbol ? `${symbol} (${rel}:${start}-${end})` : `${rel}:${start}-${end}`}, owner ${team.handle(owner)}, policy ${cfg.policies[type].onEdit}/${cfg.policies[type].approval}`);
   syncAgentFiles(true);
   if (fs.existsSync(path.join(s.root(), '.github', 'CODEOWNERS'))) writeCodeowners(true);
   if (lock.issue && !args['no-sync']) {
@@ -138,7 +145,7 @@ function cmdList() {
   if (!reg.locks.length) return console.log('Nothing locked yet.');
   for (const l of reg.locks) {
     console.log(`${c.bold(l.id.padEnd(9))} ${l.type === 'feature' ? c.cyan('feature') : c.yellow('bug    ')}  ${l.title}`);
-    console.log(c.dim(`          ${l.file} · owner ${team.handle(team.find(cfg, l.owner)) || l.owner}${l.issue ? ' · ' + l.issue : ''}${l.test ? ' · test ' + l.test : ''}`));
+    console.log(c.dim(`          ${l.file}${l.symbol ? ` · ${l.symbol}` : ""} · owner ${team.handle(team.find(cfg, l.owner)) || l.owner}${l.issue ? ' · ' + l.issue : ''}${l.test ? ' · test ' + l.test : ''}`));
   }
 }
 
@@ -168,6 +175,11 @@ function readSmallFile(p) {
     if (!st.isFile() || st.size > 2 * 1024 * 1024) return null;
     return fs.readFileSync(fd, 'utf8');
   } catch { return null; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* closed */ } }
+}
+
+/** Where a symbol lock's function/class is now in these lines, or null when it can't be found once. */
+function symbolSpan(lock, lines) {
+  try { return require('./symbols').findSymbol(lines.join('\n'), lock.file, lock.symbol); } catch { return null; }
 }
 
 /* ---------------- test-linked locks ---------------- */
@@ -289,6 +301,9 @@ function cmdRelock(args) {
     if (args.lines) {
       [start, end = start] = String(args.lines).split('-').map((n) => parseInt(n, 10));
       if (!(start >= 1 && end <= lines.length && start <= end)) throw new Error(`--lines ${args.lines} is outside ${lock.file} (1-${lines.length})`);
+    } else if (lock.symbol && symbolSpan(lock, lines)) {
+      // A lock on a whole function/class follows it by name: after an approved change, lock all of it again.
+      ({ start, end } = symbolSpan(lock, lines));
     } else {
       const at = L.locate(lock, lines);
       if (!at.length) { skipped.push(`${lock.id}: none of its lines are left in ${lock.file}. Say where the fix is now: fixlock relock ${lock.id} --lines <start>-<end>`); continue; }
@@ -720,7 +735,7 @@ function report(cfg, reg, findings, { base, staged, appr, strict }) {
     }
     const owner = team.handle(team.find(cfg, f.lock.owner)) || f.lock.owner;
     const tag = { blocked: c.red('LOCKED'), approved: c.green('APPROVED'), warn: c.yellow('WARNING'), satisfied: c.green('TEST OK'), overridden: c.yellow('OVERRIDDEN') }[f.status];
-    console.log(`${tag}  ${f.lock.id} "${f.lock.title}" (${f.lock.type}, owner ${owner}) — ${f.deleted ? 'file deleted: ' : ''}${f.file}`);
+    console.log(`${tag}  ${f.lock.id} "${f.lock.title}" (${f.lock.type}, owner ${owner}) — ${f.deleted ? 'file deleted: ' : ''}${f.lock.symbol ? `${f.lock.symbol} in ` : ''}${f.file}`);
     if (f.lock.reason && f.lock.reason !== f.lock.title) console.log(c.dim(`    why: ${f.lock.reason}`));
     if (f.note) console.log(c.dim(`    ${f.note}${f.registry ? ': the locked code would be unprotected after the merge' : ''}`));
     if (f.movedTo) console.log(c.cyan(`    moved, unchanged, to ${f.movedTo.file}:${f.movedTo.lines[0]}-${f.movedTo.lines[1]}. Check it still runs there, then: fixlock relock ${f.lock.id}`));

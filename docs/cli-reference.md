@@ -55,10 +55,11 @@ Writes lock owners into `.github/CODEOWNERS` (inside a managed section).
 
 ## Locks
 
-### `mark <file> <start>[-<end>]`
-Lock lines.
+### `mark <file> <start>[-<end>]` · `mark <file> --symbol <name>`
+Lock lines, or a whole function, method or class by name.
 | Flag | Meaning |
 |---|---|
+| `--symbol <name>` | Lock all of `pay`, or `Cart.checkout` for a method in a class. A line added or changed anywhere inside it is a change, and `relock` takes the whole unit again after an approved change. Up to 400 lines. Works in brace languages (JS/TS, Java, C#, Go, Rust, Kotlin, Swift, PHP, C/C++…), Python and other indentation languages, and Ruby, Lua and Elixir. |
 | `-m "…"` | Why it exists |
 | `--title "…"` | Short name |
 | `--type bug\|feature` | Default `bug` |

@@ -1,7 +1,7 @@
 {
-  "fixlock": "0.12.0+4049b4c",
-  "date": "2026-12-05",
-  "seconds": 163,
+  "fixlock": "0.12.0+05db0e4",
+  "date": "2026-12-06",
+  "seconds": 168,
   "repos": [
     {
       "name": "express",
@@ -108,10 +108,10 @@
       "lang": "Ruby",
       "discovered": 128,
       "locks": 80,
-      "textLocks": 2,
+      "textLocks": 3,
       "skipped": {
         "language": 2,
-        "locate": 10,
+        "locate": 9,
         "baseline": 0
       }
     },
@@ -160,31 +160,31 @@
   ],
   "summary": {
     "locks": 794,
-    "textLocks": 64,
-    "edits": 5172,
+    "textLocks": 65,
+    "edits": 5173,
     "falsePositives": {
-      "text": 1560,
-      "structural": 19,
-      "of": 2846
+      "text": 1561,
+      "structural": 22,
+      "of": 2849
     },
     "renames": {
-      "textBlocked": 536,
-      "structuralBlocked": 69,
-      "structuralWarned": 467,
-      "of": 536
+      "textBlocked": 535,
+      "structuralBlocked": 70,
+      "structuralWarned": 465,
+      "of": 535
     },
     "detection": {
-      "text": 1652,
-      "structural": 1789,
+      "text": 1651,
+      "structural": 1788,
       "structuralWarnedOnly": 1,
-      "of": 1790
+      "of": 1789
     }
   },
   "rows": [
     {
       "kind": "benign",
       "name": "add comments",
-      "n": 738,
+      "n": 739,
       "langs": [
         "C#",
         "Go",
@@ -199,11 +199,11 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 663,
+        "changed": 664,
         "renamed": 0
       },
       "structural": {
-        "changed": 8,
+        "changed": 10,
         "renamed": 0
       },
       "misses": [
@@ -319,7 +319,7 @@
         "renamed": 0
       },
       "structural": {
-        "changed": 5,
+        "changed": 6,
         "renamed": 0
       },
       "misses": [
@@ -377,13 +377,24 @@
           "verdict": "changed",
           "before": "desc \"Run separate tests for each test file, to test directly requiring components\"\ntask \"test:separate\" do\n  fails = []\n  FileList[\"test/**/spec_*.rb\"].each do |file|\n    puts \"#{FileUtils::RUBY} -w #{file}\"\n    fails << file unless system({'SEPARATE'=>'1'},  FileUtils::RUBY, '-w', file)\n  end\n  if fails.empty?\n    puts 'All test files passed'\n  else\n    puts \"Failures in the following test files:\"\n    puts fails\n    raise \"At least one separate test failed\"\n  end\nend",
           "after": "\ndesc \"Run separate tests for each test file, to test directly requiring components\"\ntask \"test:separate\" do\n  fails = []\n  FileList[\"test/**/spec_*.rb\"].each do |file|\n    puts \"#{FileUtils::RUBY} -w #{file}\"\n    fails << file unless system(\n        {'SEPARATE'=>'1'},  FileUtils::RUBY, '-w', file)\n  end\n  if fails.empty?\n    puts 'All test files passed'\n  else\n    puts \"Failures in the following test files:\"\n    puts fails\n    raise \"At least one separate test failed\"\n  end\nend\n\ndesc \"Run all the fast + platform agnostic tests\""
+        },
+        {
+          "repo": "rack",
+          "file": "lib/rack/request.rb",
+          "lines": [
+            835,
+            856
+          ],
+          "verdict": "changed",
+          "before": "      # ipv6 extracted from resolv stdlib, simplified\n      # to remove numbered match group creation.\n      ipv6 = Regexp.union(\n        /(?:[0-9A-Fa-f]{1,4}:){7}\n         [0-9A-Fa-f]{1,4}/x,\n        /(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)? ::\n         (?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?/x,\n        /(?:[0-9A-Fa-f]{1,4}:){6,6}\n         \\d+\\.\\d+\\.\\d+\\.\\d+/x,\n        /(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)? ::\n         (?:[0-9A-Fa-f]{1,4}:)*\n         \\d+\\.\\d+\\.\\d+\\.\\d+/x,\n        /[Ff][Ee]80\n         (?::[0-9A-Fa-f]{1,4}){7}\n         %[-0-9A-Za-z._~]+/x,\n        /[Ff][Ee]80:\n         (?:\n           (?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)? ::\n           (?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?\n           |\n           :(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?\n         )?",
+          "after": "\n      # ipv6 extracted from resolv stdlib, simplified\n      # to remove numbered match group creation.\n      ipv6 = Regexp.union(\n        /(?:[0-9A-Fa-f]{1,4}:){7}\n         [0-9A-Fa-f]{1,4}/x,\n        /(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)? ::\n         (\n             ?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?/x,\n        /(?:[0-9A-Fa-f]{1,4}:){6,6}\n         \\d+\\.\\d+\\.\\d+\\.\\d+/x,\n        /(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)? ::\n         (?:[0-9A-Fa-f]{1,4}:)*\n         \\d+\\.\\d+\\.\\d+\\.\\d+/x,\n        /[Ff][Ee]80\n         (?::[0-9A-Fa-f]{1,4}){7}\n         %[-0-9A-Za-z._~]+/x,\n        /[Ff][Ee]80:\n         (?:\n           (?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)? ::\n           (?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?\n           |\n           :(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?\n         )?\n         :[0-9A-Fa-f]{1,4}%[-0-9A-Za-z._~]+/x).freeze\n"
         }
       ]
     },
     {
       "kind": "benign",
       "name": "reindent",
-      "n": 696,
+      "n": 697,
       "langs": [
         "C#",
         "Go",
@@ -480,7 +491,7 @@
     {
       "kind": "rename",
       "name": "rename a local variable",
-      "n": 536,
+      "n": 535,
       "langs": [
         "C#",
         "Go",
@@ -495,12 +506,12 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 536,
+        "changed": 535,
         "renamed": 0
       },
       "structural": {
-        "changed": 69,
-        "renamed": 467
+        "changed": 70,
+        "renamed": 465
       },
       "misses": [
         {
@@ -623,7 +634,7 @@
     {
       "kind": "harmful",
       "name": "drop negation",
-      "n": 141,
+      "n": 140,
       "langs": [
         "C#",
         "Go",
@@ -638,11 +649,11 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 128,
+        "changed": 127,
         "renamed": 0
       },
       "structural": {
-        "changed": 141,
+        "changed": 140,
         "renamed": 0
       },
       "misses": []
@@ -650,7 +661,7 @@
     {
       "kind": "harmful",
       "name": "delete a line",
-      "n": 634,
+      "n": 635,
       "langs": [
         "C#",
         "Go",
@@ -665,11 +676,11 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 578,
+        "changed": 579,
         "renamed": 0
       },
       "structural": {
-        "changed": 633,
+        "changed": 634,
         "renamed": 1
       },
       "misses": [
@@ -761,7 +772,7 @@
     {
       "kind": "benign",
       "name": "blank lines",
-      "n": 294,
+      "n": 295,
       "langs": [
         "C#",
         "Go",
@@ -815,7 +826,7 @@
     {
       "kind": "harmful",
       "name": "change field",
-      "n": 289,
+      "n": 288,
       "langs": [
         "C#",
         "Go",
@@ -829,11 +840,11 @@
         "TypeScript"
       ],
       "text": {
-        "changed": 267,
+        "changed": 266,
         "renamed": 0
       },
       "structural": {
-        "changed": 289,
+        "changed": 288,
         "renamed": 0
       },
       "misses": []
