@@ -273,5 +273,15 @@ function pullRequest(n = 7, head = 'h1', author = 'abi') {
   await send('pull_request', { action: 'labeled', label: { name: 'bug' }, installation: { id: 99 }, repository: { full_name: 'acme/ov' }, pull_request: ovPr(['bug'], '') });
   ok(gh.st.checkRuns.length === runsBefore, 'other labels do not re-check the PR');
 
+  // 16. A PR rewriting a helper the locked fix calls (another file): reported on the lock, not blocking
+  const dCfg = CONFIG; const dReg = JSON.stringify({ version: 1, locks: [{ id: 'FIX-001', type: 'bug', title: 'never charge zero', reason: 'zero crashed the ledger', file: 'pay.js', snippet: ['  if (!isValidAmount(amount)) {', "    throw new Error('amount must be positive');"], owner: 'ravi', date: '2026-12-01' }] });
+  const dPay = "const { isValidAmount } = require('./guard');\nfunction pay(amount) {\n  if (!isValidAmount(amount)) {\n    throw new Error('amount must be positive');\n  }\n}\n";
+  const dGuard = 'function isValidAmount(x) {\n  return x > 0;\n}\nmodule.exports = { isValidAmount };\n';
+  setFiles('acme/dep@d0', { '.fixlock/config.json': dCfg, '.fixlock/registry.json': dReg, 'pay.js': dPay, 'guard.js': dGuard });
+  setFiles('acme/dep@d1', { '.fixlock/config.json': dCfg, '.fixlock/registry.json': dReg, 'pay.js': dPay, 'guard.js': dGuard.replace('x > 0', 'x >= 0') });
+  gh.st.prFiles = [{ filename: 'guard.js', status: 'modified' }];
+  await send('pull_request', { action: 'opened', installation: { id: 99 }, repository: { full_name: 'acme/dep' }, pull_request: { ...pullRequest(14, 'd1'), base: { ref: 'main', sha: 'd0', repo: { full_name: 'acme/dep' } }, head: { ref: 'f', sha: 'd1', repo: { full_name: 'acme/dep' } } } });
+  ok(lastCheck().conclusion === 'success' && /Depends on changed code: FIX-001/.test(lastCheck().output.summary) && /`isValidAmount\(\)` in `guard\.js`/.test(lastCheck().output.summary), 'App: a rewritten helper is reported on the lock that calls it');
+
   console.log(`GITHUB APP PASS (${passed} checks)`);
 })().catch((e) => { console.error(e); console.error('GITHUB APP FAIL'); process.exit(1); });

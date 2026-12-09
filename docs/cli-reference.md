@@ -113,6 +113,7 @@ Unlock. Only an approver of the lock can do this (`--force` overrides; CI will s
 | `--base <ref>` | Compare with this branch (default `origin/main`) |
 | `--staged` | Check staged changes only (used by the pre-commit hook; never fails) |
 | `--strict` | With `--staged`: fail when a lock is changed |
+| `--all` | Check every lock, not only those in files the change touches (finds locks already broken on the base) |
 | `--pr <n>` | PR number for approvals |
 | `--run-tests` | Run the test linked to each changed lock: a passing, unchanged test satisfies it ([details](tests-and-lifecycle.md)) |
 | `--judge` | Ask an AI model whether each changed lock's fix still works; advice only ([details](ai-judgment.md)) |

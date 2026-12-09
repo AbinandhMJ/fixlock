@@ -16,7 +16,7 @@ For real bug fixes undone in full, as an AI port from older code would do, see t
 | **Detection**: harmful edits caught | 92.3% (1651 of 1789) | **99.9%** (1788 of 1789) |
 | **Variable renames** blocked as a change | 100.0% | 13.1% (86.9% reported as a rename) |
 
-794 locks · 5173 edits · 11 repositories · fixlock 0.12.0+05db0e4 · 2026-12-06
+794 locks · 5173 edits · 11 repositories · fixlock 0.12.0+bfeed57 · 2026-12-09
 
 Every lock fixlock suggests is benchmarked, including the 65 that sit inside a comment or a multi-line string (a docstring, a template). Read on their own those lines look like code, so fixlock compares them as text, and their false positives are counted above. Before 0.13 these locks were left out of the benchmark, and in real repositories they were reported as changed as soon as they were made.
 
@@ -103,7 +103,7 @@ Full details for every case are in [`bench/results.json`](https://github.com/Abi
    - **Harmful**: flip a comparison, swap `&&`/`||` (`and`/`or`), drop a negation, change a number, change a string, read a different field, delete the main line of the fix.
 3. Both matchers judge the edited file. A harmless edit judged *changed* is a false positive. A harmful edit judged anything but *changed* is a miss.
 
-Reproduce: `node bench/run.js` (needs git, network for the first fetch, and optionally prettier, black and gofmt on PATH). Runs in about 170 seconds.
+Reproduce: `node bench/run.js` (needs git, network for the first fetch, and optionally prettier, black and gofmt on PATH). Runs in about 160 seconds.
 
 ### Limits
 

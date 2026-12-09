@@ -117,6 +117,18 @@ How locks are compared with the current code.
 
 See [Issue trackers](trackers.md). Tokens are never stored here.
 
+## `dependencies`
+
+A locked fix often relies on a helper: `if (!isValidAmount(x)) throw …`. A PR that rewrites `isValidAmount()` in another file leaves the locked lines alone and can still undo the fix. fixlock finds the functions and methods a change rewrites or deletes, and the locks that call them: in the lock's own file, in a file it imports, or (Go) in the same package. Reformatting or comments don't count as a rewrite.
+
+| Value | Meaning |
+|---|---|
+| `"warn"` (default) | Report it on the lock (*Depends on changed code*), don't block. |
+| `"review"` | The lock's owner approves, as for a change to the lock itself. |
+| `"off"` | Don't look. |
+
+With a [linked test](tests-and-lifecycle.md), the test decides: if it passes, the lock shows *Test passes*. Replayed over the last 150 commits of the 11 benchmark repositories, with their past fixes locked, 128 of 1,650 commits (7.8%) got a dependency warning ([`bench/deps-noise.js`](https://github.com/AbinandhMJ/fixlock/blob/main/bench/deps-noise.js)).
+
 ## `override` (emergency override)
 
 Off unless you turn it on. For the night a fix has to ship and nobody who can approve the lock is reachable.

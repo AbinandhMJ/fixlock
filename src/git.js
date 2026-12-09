@@ -11,9 +11,14 @@ function git(args, opts = {}) {
   }
 }
 
+const roots = new Map(); // per working directory: asked many times in one run
 function repoRoot() {
+  const cwd = process.cwd();
+  if (roots.has(cwd)) return roots.get(cwd);
   const top = git(['rev-parse', '--show-toplevel']).trim();
-  try { return require('fs').realpathSync.native(top); } catch { return top; }
+  let real; try { real = require('fs').realpathSync.native(top); } catch { real = top; }
+  roots.set(cwd, real);
+  return real;
 }
 
 function userEmail() {

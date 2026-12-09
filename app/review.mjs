@@ -59,6 +59,11 @@ export async function reviewPullRequest(gh, pr) {
     ...await evaluate.lockFindings(cfg, reg, { read: at(headRepo, headSha), good: at(baseRepo, baseSha), renames, only, touched: changes.filter((ch) => ch.status !== 'removed').map((ch) => ch.file) }),
     ...evaluate.pathFindings(cfg, changes),
   ];
+  // Locks that call a function this PR rewrites elsewhere. The App reads only the PR's files and the lock files.
+  findings.push(...await evaluate.dependencyFindings(cfg, reg, {
+    changes: changes.slice(0, 300), readBase: at(baseRepo, baseSha), readHead: at(headRepo, headSha),
+    skip: new Set(findings.filter((f) => f.kind === 'lock').map((f) => f.lock.id)),
+  }));
 
   // A PR that changes the CI file running fixlock's check (src/policy.js).
   if (fromBase && changes.some((ch) => policy.isCiFile(ch.from || ch.file))) {

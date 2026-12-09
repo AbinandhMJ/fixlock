@@ -35,8 +35,14 @@ function tokenize(src, fam) {
   const spec = typeof fam === 'object' && fam ? fam : LANG.spec(fam);
   if (!spec) throw new Error(`fixlock: unknown language "${fam}"`);
   const s = String(src).replace(/\r\n?/g, '\n');
-  return finish(spec.markup ? markup(s, spec) : code(s, spec), spec);
+  // A file holding many locks is tokenized once, not once per lock. Callers don't change the tokens.
+  const key = s.length > 2000 ? `${spec.id}\0${s}` : null;
+  if (key && CACHE.has(key)) { const hit = CACHE.get(key); CACHE.delete(key); CACHE.set(key, hit); return hit; }
+  const toks = finish(spec.markup ? markup(s, spec) : code(s, spec), spec);
+  if (key) { CACHE.set(key, toks); if (CACHE.size > 64) CACHE.delete(CACHE.keys().next().value); }
+  return toks;
 }
+const CACHE = new Map(); // most recently used last
 
 function finish(out, spec) {
   // Member names (obj.role, obj?.role, a::b, a->b, #private) and object keys ({ role: x }) are fixed
