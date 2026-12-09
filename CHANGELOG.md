@@ -4,6 +4,10 @@ All notable changes to fixlock. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+_No changes yet._
+
+## [0.13.0] - 2026-12-09
+
 ### Added
 
 - **Locks follow code moved to another file.** When a pull request moves a locked fix, unchanged, into another file it adds or edits, the check says where it went ("Moved, unchanged, to `src/money/guard.js` (lines 2-3)") instead of reporting it removed, in the CLI and the GitHub App. `fixlock relock` then makes the lock follow it, and keeps the old file in the lock's history; `--file <path>` picks one when the code is in several files. A move still needs the owner's approval by default, because moved code may no longer run; `"matching": { "moves": "warn" }` makes it a warning. A fix that is moved and edited is a change like any other.
