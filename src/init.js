@@ -145,7 +145,7 @@ function installClaudeHook() {
   for (const h of settings.hooks.PreToolUse) if (h.matcher === 'Edit|MultiEdit|Write' && h.hooks.some((x) => x.command === cmd)) h.matcher = 'Edit|MultiEdit|Write|Bash';
   settings.permissions = settings.permissions || {};
   const deny = new Set(settings.permissions.deny || []);
-  ['Edit(.fixlock/**)', 'Write(.fixlock/**)', 'Edit(.claude/settings.json)', 'Write(.claude/settings.json)', 'Edit(.git/hooks/**)', 'Write(.git/hooks/**)', 'Bash(npx fixlock remove:*)', `Bash(npx ${cli.PKG} remove:*)`, `Bash(npx -y ${cli.PKG}@${cli.pin()} remove:*)`, 'Bash(git push --no-verify:*)', 'Bash(git commit --no-verify:*)'].forEach((r) => deny.add(r));
+  ['Edit(.fixlock/**)', 'Write(.fixlock/**)', 'Edit(.claude/settings.json)', 'Write(.claude/settings.json)', 'Edit(.git/hooks/**)', 'Write(.git/hooks/**)', 'Bash(npx fixlock remove:*)', `Bash(npx ${cli.PKG} remove:*)`, `Bash(npx -y ${cli.PKG}@${cli.pin()} remove:*)`, `Bash(${cli.command(s.root())} remove:*)`, `Bash(${cli.command(s.root())} allow:*)`, 'Bash(git push --no-verify:*)', 'Bash(git commit --no-verify:*)'].forEach((r) => deny.add(r));
   settings.permissions.deny = [...deny];
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n');

@@ -7,7 +7,7 @@ title: GitHub Copilot
 ## Setup
 
 ```bash
-npm i -D @abinandhmj/fixlock
+npm i -D @abinandhmj/fixlock     # or: pnpm add -D · yarn add -D · bun add -d
 npx fixlock setup copilot
 ```
 
