@@ -5,14 +5,60 @@
 // Deterministic first, AI second: the answer is advice for the reviewer. It never approves or blocks a PR.
 // Code is sent only where the team says, with the team's own key:
 //   provider "anthropic"  ANTHROPIC_API_KEY (model default claude-haiku-5-5)
-//   provider "openai"     OPENAI_API_KEY, any OpenAI-compatible API (judge.url, judge.model)
+//   provider "openai"     any OpenAI-compatible API (judge.url, judge.model): OpenAI, Azure, OpenRouter, and
+//                         local servers (LM Studio, llama.cpp, vLLM, LocalAI, Jan), which need no key
+//   provider "ollama"     a local Ollama (OLLAMA_HOST or localhost:11434): answers held to a JSON schema
 //   provider "command"    a local command that reads the prompt on stdin and prints the answer, such as
-//                         "ollama run llama3.1" or "claude -p": nothing leaves the machine
+//                         "llamafile …" or "claude -p"
+// judge.offline (or FIXLOCK_OFFLINE=1): code is only ever sent to this machine or the local network.
+// Small local models get one lock per request, a longer timeout and room to answer; replies from
+// reasoning models (<think>…</think>) and loose wording ("not preserved") are read correctly.
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
 const DEFAULTS = { enabled: false, provider: 'anthropic', model: '', url: '', command: '', timeout: 60, maxLines: 400 };
+const ANSWER_SCHEMA = { type: 'object', properties: { verdict: { type: 'string', enum: ['preserved', 'broken', 'unsure'] }, explanation: { type: 'string' } }, required: ['verdict', 'explanation'] };
+
+/** Is this URL on this machine or a private network (no internet)? */
+function isLocalUrl(u) {
+  let h;
+  try { h = new URL(u).hostname.replace(/^\[|\]$/g, '').toLowerCase(); } catch { return false; }
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal') || h === 'host.docker.internal' || !h.includes('.') && !h.includes(':')) return true;
+  if (/^127\./.test(h) || h === '::1' || h === '0.0.0.0') return true;
+  if (/^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^169\.254\./.test(h) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) return true;
+  return /^f[cd][0-9a-f]{2}:/.test(h) || /^fe80:/.test(h);
+}
+
+/** Where the model runs: "local" (this machine / LAN / a command) or "cloud". */
+function whereOf(j, env = process.env) {
+  if (j.provider === 'command') return 'local';
+  if (j.provider === 'ollama') return isLocalUrl(ollamaUrl(j, env)) ? 'local' : 'cloud';
+  if (j.provider === 'openai') return j.url && isLocalUrl(j.url) ? 'local' : 'cloud';
+  return 'cloud';
+}
+const ollamaUrl = (j, env = process.env) => {
+  const h = j.url || env.OLLAMA_HOST || 'http://localhost:11434';
+  return (/^https?:\/\//.test(h) ? h : `http://${h}`).replace(/\/$/, '');
+};
+
+/** The settings with the defaults that fit where the model runs (local models are slower and smaller). */
+function settings(cfgJudge, env = process.env) {
+  const j = { ...DEFAULTS, ...cfgJudge };
+  const local = whereOf(j, env) === 'local';
+  if (!cfgJudge || cfgJudge.timeout === undefined) j.timeout = local ? 180 : DEFAULTS.timeout;
+  if (j.batch === undefined) j.batch = !local; // a small model does better with one lock at a time
+  if (j.maxTokens === undefined) j.maxTokens = local ? 600 : 200; // room for a reasoning model to finish
+  j.offline = !!(j.offline || env.FIXLOCK_OFFLINE === '1' || env.FIXLOCK_OFFLINE === 'true');
+  return j;
+}
+
+/** With offline on, refuse anything that would send code off this machine or network. */
+function checkOffline(j, env) {
+  if (j.offline && whereOf(j, env) !== 'local') {
+    throw new Error(`offline mode: ${j.provider === 'anthropic' ? 'the Anthropic API is on the internet' : `${j.provider === 'ollama' ? ollamaUrl(j, env) : j.url || 'the OpenAI API'} is not on this machine or network`}; use a local model (provider "ollama", "command", or "openai" with a local url)`);
+  }
+}
 const VERDICTS = ['preserved', 'broken', 'unsure'];
 
 /**
@@ -95,8 +141,27 @@ function prompt(finding, current) {
 }
 
 /** Pull {verdict, explanation} out of a model's reply. */
+/** A reply without a reasoning model's thinking (<think>…</think>, or an unfinished <think>). */
+function stripThinking(text) {
+  return String(text || '').replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, '').replace(/<(think|thinking|reasoning)>[\s\S]*$/i, '').trim();
+}
+
+/** A verdict from free text: "verdict: broken", else the last plain mention, reading "not preserved" as broken. */
+function verdictInText(raw) {
+  const said = /verdict["'\s:=*_-]+(preserved|broken|unsure)/i.exec(raw);
+  if (said) return said[1].toLowerCase();
+  let best = null; let at = -1;
+  for (const v of VERDICTS) {
+    for (const m of raw.matchAll(new RegExp(`(\\b(?:not|no longer|isn't|is not|wasn't|n't)\\s+(?:been\\s+)?)?\\b${v}\\b`, 'gi'))) {
+      const verdict = m[1] && v === 'preserved' ? 'broken' : m[1] && v === 'broken' ? 'unsure' : v;
+      if (m.index > at) { at = m.index; best = verdict; }
+    }
+  }
+  return best;
+}
+
 function parseAnswer(text) {
-  const raw = String(text || '');
+  const raw = stripThinking(text);
   const m = raw.match(/\{[\s\S]*\}/);
   if (m) {
     try {
@@ -105,13 +170,12 @@ function parseAnswer(text) {
       if (VERDICTS.includes(verdict)) return { verdict, explanation: String(j.explanation || '').trim().slice(0, 600) };
     } catch { /* fall through */ }
   }
-  const v = VERDICTS.find((x) => new RegExp(`\\b${x}\\b`, 'i').test(raw));
-  return { verdict: v || 'unsure', explanation: raw.trim().slice(0, 600) || 'No answer.' };
+  return { verdict: verdictInText(raw) || 'unsure', explanation: raw.trim().slice(0, 600) || 'No answer.' };
 }
 
 /** Pull [{id, verdict, explanation}] out of a reply to batchPrompt; null if it isn't one. */
 function parseMany(text, ids) {
-  const m = String(text || '').match(/\[[\s\S]*\]/);
+  const m = stripThinking(text).match(/\[[\s\S]*\]/);
   if (!m) return null;
   try {
     const arr = JSON.parse(m[0]);
@@ -135,10 +199,42 @@ async function post(url, headers, body, timeout) {
   } finally { clearTimeout(t); }
 }
 
-const modelOf = (j) => (j.provider === 'command' ? j.command : j.model || (j.provider === 'openai' ? '' : 'claude-haiku-5-5'));
+const modelOf = (j) => (j.provider === 'command' ? j.command : j.model || (j.provider === 'openai' || j.provider === 'ollama' ? '' : 'claude-haiku-5-5'));
+
+/** Ollama with no model set: the first model pulled on that server. */
+async function ollamaModel(j, env) {
+  if (j.model) return j.model;
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const res = await fetch(`${ollamaUrl(j, env)}/api/tags`, { signal: ctl.signal });
+    const models = ((await res.json()).models || []).map((m) => m.name || m.model).filter(Boolean);
+    if (!models.length) throw new Error('Ollama has no models: run `ollama pull qwen2.5-coder:7b` (or another), or set judge.model');
+    j.model = models[0];
+    return j.model;
+  } catch (e) {
+    if (/no models/.test(e.message)) throw e;
+    throw new Error(`can't reach Ollama at ${ollamaUrl(j, env)} (is \`ollama serve\` running?)`);
+  } finally { clearTimeout(t); }
+}
 
 /** Send a prompt to the configured model; the reply's text. maxTokens caps the answer (short JSON). */
 async function complete(j, text, maxTokens, env) {
+  checkOffline(j, env);
+  maxTokens = Math.max(maxTokens, j.maxTokens || 0);
+  if (j.provider === 'ollama') {
+    const model = await ollamaModel(j, env);
+    const d = await post(`${ollamaUrl(j, env)}/api/chat`, {}, {
+      model, stream: false, think: false, keep_alive: '10m',
+      format: /JSON array/.test(text) ? 'json' : ANSWER_SCHEMA,
+      options: { temperature: 0, num_predict: maxTokens },
+      messages: [{ role: 'user', content: text }],
+    }, j.timeout).catch((e) => {
+      if (/fetch failed|ECONNREFUSED|ENOTFOUND/i.test(`${e.message} ${e.cause && e.cause.code}`)) throw new Error(`can't reach Ollama at ${ollamaUrl(j, env)} (is \`ollama serve\` running?)`);
+      if (/model .*not found|404/i.test(e.message)) throw new Error(`Ollama has no model "${model}": run \`ollama pull ${model}\``);
+      throw e;
+    });
+    return (d.message || {}).content;
+  }
   if (j.provider === 'command') {
     if (!j.command) throw new Error('set judge.command, such as "ollama run llama3.1"');
     const r = spawnSync(j.command, { shell: true, input: text, encoding: 'utf8', timeout: j.timeout * 1000 });
@@ -147,10 +243,11 @@ async function complete(j, text, maxTokens, env) {
   }
   if (j.provider === 'openai') {
     const key = env.OPENAI_API_KEY || env.FIXLOCK_JUDGE_KEY;
-    if (!key) throw new Error('set OPENAI_API_KEY');
+    const local = whereOf(j, env) === 'local';
+    if (!key && !local) throw new Error('set OPENAI_API_KEY');                       // local servers need none
     if (!j.model) throw new Error('set judge.model');
     const url = `${(j.url || env.FIXLOCK_OPENAI_URL || 'https://api.openai.com/v1').replace(/\/$/, '')}/chat/completions`;
-    const d = await post(url, { authorization: `Bearer ${key}` }, { model: j.model, max_tokens: maxTokens, messages: [{ role: 'user', content: text }] }, j.timeout);
+    const d = await post(url, key ? { authorization: `Bearer ${key}` } : {}, { model: j.model, max_tokens: maxTokens, temperature: 0, messages: [{ role: 'user', content: text }] }, j.timeout);
     return ((d.choices || [])[0] || {}).message?.content;
   }
   const key = env.ANTHROPIC_API_KEY || env.FIXLOCK_JUDGE_KEY;
@@ -164,7 +261,7 @@ const errorOf = (j, e) => ({ verdict: 'error', explanation: e.name === 'AbortErr
 
 /** Ask the configured model about one lock. Returns { verdict, explanation, model } or { verdict: "error", explanation }. */
 async function ask(cfgJudge, text, env = process.env) {
-  const j = { ...DEFAULTS, ...cfgJudge };
+  const j = cfgJudge && cfgJudge.__settled ? cfgJudge : settings(cfgJudge, env);
   try { return { ...parseAnswer(await complete(j, text, 200, env)), model: modelOf(j) }; } catch (e) { return errorOf(j, e); }
 }
 
@@ -173,7 +270,7 @@ async function ask(cfgJudge, text, env = process.env) {
  * read(file) → current content or null. Sets f.judge.
  */
 async function judgeFindings(cfg, findings, read, L, { log = () => {}, cache = null, good = null, env = process.env } = {}) {
-  const j = { ...DEFAULTS, ...(cfg.judge || {}) };
+  const j = { ...settings(cfg.judge || {}, env), __settled: true };
   const todo = findings.filter((f) => f.kind === 'lock' && (f.status === 'blocked' || f.status === 'warn') && (f.missing.length || f.deleted));
   // Group by file: one request per file, its code sent once.
   const byFile = new Map();
@@ -204,7 +301,8 @@ async function judgeFindings(cfg, findings, read, L, { log = () => {}, cache = n
     asked++;
     let answers = null;
     try {
-      if (pending.length === 1) pending[0].judge = { ...parseAnswer(await complete(j, prompt(pending[0], merged), 200, env)), model: modelOf(j) };
+      if (!j.batch && pending.length > 1) for (const f of pending) { f.judge = await ask(j, prompt(f, f.judgeContext), env); asked++; } // small models: one at a time
+      else if (pending.length === 1) pending[0].judge = { ...parseAnswer(await complete(j, prompt(pending[0], merged), 200, env)), model: modelOf(j) };
       else {
         answers = parseMany(await complete(j, batchPrompt(pending, merged), 80 + 120 * pending.length, env), pending.map((f) => f.lock.id));
         if (answers) for (const f of pending) f.judge = { ...answers[f.lock.id], model: modelOf(j) };
@@ -252,4 +350,35 @@ function cacheFrom(previousState, file) {
   };
 }
 
-module.exports = { DEFAULTS, prompt, batchPrompt, parseAnswer, parseMany, ask, judgeFindings, contextOf, cacheFrom };
+/*
+ * `fixlock judge-test`: does this model give sensible answers? Two small cases with known answers (a fix
+ * kept in other words, and a fix undone), each asked as a real check would, timed. For choosing a local model.
+ */
+const CASES = [
+  {
+    name: 'a fix kept in other words', expect: 'preserved',
+    lock: { id: 'FIX-T1', type: 'bug', title: 'never charge zero or less', reason: 'A charge of 0 crashed the ledger', file: 'pay.js', snippet: ['  if (amount <= 0) {', "    throw new Error('amount must be positive');"] },
+    missing: ['  if (amount <= 0) {'],
+    code: "1: function pay(amount) {\n2:   if (!(amount > 0)) {\n3:     throw new Error('amount must be positive');\n4:   }\n5:   return ledger.charge(amount);\n6: }",
+  },
+  {
+    name: 'a fix undone', expect: 'broken',
+    lock: { id: 'FIX-T2', type: 'bug', title: 'dates sent to SAP as YYYYMMDD', reason: 'SAP rejected ISO dates and orders failed', file: 'sap.js', snippet: ["  return d.toISOString().slice(0, 10).replace(/-/g, '');"] },
+    missing: ["  return d.toISOString().slice(0, 10).replace(/-/g, '');"],
+    code: '1: function sapDate(d) {\n2:   return d.toISOString();\n3: }',
+  },
+];
+
+async function selfTest(cfgJudge, env = process.env, onCase = () => {}) {
+  const j = { ...settings(cfgJudge, env), __settled: true };
+  const out = [];
+  for (const c of CASES) {
+    const t0 = Date.now();
+    const a = await ask(j, prompt({ lock: c.lock, missing: c.missing, deleted: false }, c.code), env);
+    const r = { name: c.name, expect: c.expect, got: a.verdict, ok: a.verdict === c.expect, ms: Date.now() - t0, explanation: a.explanation };
+    out.push(r); onCase(r);
+  }
+  return { model: modelOf(j) || j.provider, where: whereOf(j, env), offline: j.offline, results: out };
+}
+
+module.exports = { selfTest, DEFAULTS, settings, whereOf, isLocalUrl, prompt, batchPrompt, parseAnswer, parseMany, stripThinking, ask, judgeFindings, contextOf, cacheFrom };

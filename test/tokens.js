@@ -33,7 +33,7 @@ const ok = (cond, msg, extra) => { if (!cond) { console.error(`FAIL ${msg}${extr
   const log = path.join(tmpd, 'log');
   const judgeCmd = path.join(tmpd, 'j.js');
   fs.writeFileSync(judgeCmd, `let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{require('fs').appendFileSync(${JSON.stringify(log)},s.length+'\\n');const ids=[...new Set(s.match(/FIX-\\d+/g)||[])];process.stdout.write(s.includes('JSON array')?JSON.stringify(ids.map(id=>({id,verdict:'preserved',explanation:'same'}))):'{"verdict":"preserved","explanation":"same"}');});`);
-  const cfg = { judge: { provider: 'command', command: `node ${judgeCmd}` } };
+  const cfg = { judge: { provider: 'command', command: `node ${judgeCmd}`, batch: true } }; // a local command, batched like a cloud model
   const after = file.replace('order.total <= 30', 'order?.total <= 30').replace('order.total <= 31', 'order?.total <= 31');
   const mk = (i) => ({ kind: 'lock', status: 'blocked', file: 'src/r.ts', lock: { id: `FIX-00${i}`, type: 'bug', title: `t${i}`, file: 'src/r.ts', snippet: [`  if (!order || order.total <= ${29 + i}) {`] }, missing: [`  if (!order || order.total <= ${29 + i}) {`] });
   let findings = [mk(1), mk(2)];

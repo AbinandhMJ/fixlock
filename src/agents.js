@@ -17,6 +17,8 @@ const TOOLS = [
     files: [{ path: 'CLAUDE.md', mode: 'block' }], note: 'A fixlock hook (.claude/settings.json) also checks every edit before it happens.' },
   { id: 'codex', label: 'OpenAI Codex (CLI / IDE extension)', repo: ['AGENTS.md', '.codex'], home: ['.codex'], ext: ['openai.chatgpt'], bin: ['codex'],
     files: [{ path: 'AGENTS.md', mode: 'block' }] },
+  { id: 'opencode', label: 'OpenCode', repo: ['opencode.json', 'opencode.jsonc', '.opencode'], home: ['.config/opencode'], bin: ['opencode'],
+    files: [{ path: 'AGENTS.md', mode: 'block' }] },
   { id: 'cursor', label: 'Cursor', repo: ['.cursor', '.cursorrules'], home: ['.cursor'], bin: ['cursor'],
     files: [{ path: '.cursor/rules/fixlock.mdc', mode: 'own', front: '---\ndescription: Locked fixes and features (fixlock). Check before changing existing code.\nglobs:\nalwaysApply: true\n---\n' }] },
   { id: 'copilot', label: 'GitHub Copilot', repo: ['.github/copilot-instructions.md', '.github/instructions'], ext: ['github.copilot', 'github.copilot-chat'],
@@ -168,6 +170,7 @@ function sync(cfg = s.loadConfig()) {
       if (f.legacyFile && fs.existsSync(path.join(root, f.legacyFile)) && fs.statSync(path.join(root, f.legacyFile)).isFile()) {
         writeBlock(path.join(root, f.legacyFile), content); written.push(f.legacyFile); continue;
       }
+      if (written.includes(f.path)) continue; // AGENTS.md is read by Codex, OpenCode and others: write it once
       const abs = path.join(root, f.path);
       if (f.mode === 'block') writeBlock(abs, content); else writeOwn(abs, content, f.front);
       written.push(f.path);

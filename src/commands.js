@@ -1130,6 +1130,29 @@ function writeCodeowners(quiet) {
   if (!quiet) console.log(c.green('✔ .github/CODEOWNERS updated'));
 }
 
+/** fixlock judge-test [--provider ollama --model qwen2.5-coder:7b --url … --offline]: try the AI reviewer. */
+async function cmdJudgeTest(args) {
+  let cfg = {};
+  try { cfg = s.loadConfig(); } catch { cfg = {}; }
+  const j = { ...(cfg.judge || {}) };
+  for (const k of ['provider', 'model', 'url', 'command']) if (args[k] && args[k] !== true) j[k] = String(args[k]);
+  if (args.offline) j.offline = true;
+  if (args.timeout) j.timeout = Number(args.timeout);
+  const J = require('./judge');
+  const where = J.whereOf({ ...J.settings(j), ...j });
+  console.log(c.bold(`AI reviewer: ${j.provider || 'anthropic'}${j.model ? ` ${j.model}` : ''}`) + c.dim(` (${where === 'local' ? 'runs on this machine or network' : 'a cloud API: code is sent to it'})`));
+  const r = await J.selfTest(j, process.env, (x) => {
+    const mark = x.got === 'error' ? c.red('✖ error') : x.ok ? c.green('✔') : c.yellow('✖');
+    console.log(`  ${mark} ${x.name}: expected ${x.expect}, got ${x.got} ${c.dim(`(${(x.ms / 1000).toFixed(1)} s)`)}`);
+    if (!x.ok) console.log(c.dim(`      ${String(x.explanation).replace(/\s+/g, ' ').slice(0, 200)}`));
+  });
+  const good = r.results.filter((x) => x.ok).length;
+  console.log(good === r.results.length
+    ? c.green(`\n✔ ${r.model} answered both correctly.`) + c.dim(' Turn it on: "judge": { "enabled": true, … } in .fixlock/config.json, or check --judge.')
+    : c.yellow(`\n${good} of ${r.results.length} right. `) + c.dim(r.results.some((x) => x.got === 'error') ? 'Fix the error above first.' : 'Its answers would mislead reviewers: try a larger or code-tuned model.'));
+  if (good !== r.results.length) process.exitCode = 1;
+}
+
 module.exports = {
   init: cmdInit, quickstart: cmdQuickstart, team: cmdTeam, mark: cmdMark, list: cmdList, remove: cmdRemove, why: cmdWhy, status: cmdStatus, check: cmdCheck, link: cmdLink, test: cmdTest, relock: cmdRelock, handover: cmdHandover, review: cmdReview,
   sync: () => syncAgentFiles(false),
@@ -1144,6 +1167,7 @@ module.exports = {
   'install-hook': () => { init.installGitHook(); console.log(c.green('✔ pre-commit warning hook installed')); },
   'install-claude-hook': () => { init.installClaudeHook(); console.log(c.green('✔ Claude Code hook added to .claude/settings.json')); },
   setup: cmdSetup,
+  'judge-test': cmdJudgeTest,
   demo: (args) => { require('./demo').run({ keep: !!args.keep, fast: !!args.fast }); },
   mcp: () => require('./mcp').serve(),
   hook: (args) => {
