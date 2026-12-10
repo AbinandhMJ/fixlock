@@ -17,7 +17,7 @@
   <a href="https://abinandhmj.github.io/fixlock/"><img alt="docs" src="https://img.shields.io/badge/docs-abinandhmj.github.io%2Ffixlock-B8F23A?labelColor=0E1116"></a>
 </p>
 
-<p align="center"><b>Works with</b> Claude Code · Cursor · GitHub Copilot · OpenAI Codex · Gemini CLI · Windsurf · Cline · Aider · any MCP client</p>
+<p align="center"><b>Works with</b> Claude Code · Cursor · GitHub Copilot · OpenAI Codex · OpenCode · Gemini CLI · Windsurf · Cline · Aider · any MCP client · local models (Ollama, LM Studio, llama.cpp)</p>
 
 ---
 
@@ -84,6 +84,7 @@ Using VS Code, Cursor or Windsurf? Install the **fixlock** extension ([guide](ht
 | Cursor | Yes: `.cursor/mcp.json` | `.cursor/rules/fixlock.mdc` | | [→](https://abinandhmj.github.io/fixlock/integrations/cursor) |
 | GitHub Copilot | Yes: `.vscode/mcp.json` | `.github/copilot-instructions.md` | | [→](https://abinandhmj.github.io/fixlock/integrations/copilot) |
 | OpenAI Codex | Yes: `~/.codex/config.toml` | `AGENTS.md` | | [→](https://abinandhmj.github.io/fixlock/integrations/codex) |
+| OpenCode | Yes: `opencode.json` | `AGENTS.md` | | [→](https://abinandhmj.github.io/fixlock/integrations/opencode) |
 | Gemini CLI | Yes: `.gemini/settings.json` | `GEMINI.md` | | |
 | Windsurf | Yes: user config | `.windsurf/rules/fixlock.md` | | |
 | Cline, Roo, Continue, Aider, Amazon Q, Junie | any MCP client | their native rules file | | [→](https://abinandhmj.github.io/fixlock/ai-tools) |

@@ -77,7 +77,7 @@ try {
   const log = path.join(tmp, 'prompts.log');
   const judgeCmd = path.join(tmp, 'judge.js');
   fs.writeFileSync(judgeCmd, `let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{require('fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify(s)+'\\n');const ids=[...new Set(s.match(/FIX-\\d+/g)||[])];process.stdout.write(s.includes('"id"')?JSON.stringify(ids.map(id=>({id,verdict:'preserved',explanation:'Same check, reworded.'}))):'{"verdict":"preserved","explanation":"Same check, reworded."}');});`);
-  cfg.judge = { enabled: true, provider: 'command', command: `node ${judgeCmd}` };
+  cfg.judge = { enabled: true, provider: 'command', command: `node ${judgeCmd}`, batch: true }; // stands in for a cloud API
   fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
   for (let k = 0; k < LOCKS; k++) {
     const f = k % 12; const i = Math.floor(k / 12) % 40;

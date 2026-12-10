@@ -59,6 +59,7 @@ export default defineConfig({
         { text: 'Windsurf / Devin Desktop', link: '/integrations/windsurf' },
         { text: 'GitHub Copilot', link: '/integrations/copilot' },
         { text: 'OpenAI Codex', link: '/integrations/codex' },
+        { text: 'OpenCode', link: '/integrations/opencode' },
         { text: 'MCP server reference', link: '/integrations/mcp' },
         { text: 'WordPress', link: '/integrations/wordpress' },
       ] },
