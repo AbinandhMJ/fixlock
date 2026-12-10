@@ -83,7 +83,7 @@ const server = http.createServer((req, res) => {
     ok(cfg.policies.bug.onEdit === 'ask' && cfg.tracker.type === 'linear', 'policies + tracker saved');
     const settings = JSON.parse(fs.readFileSync(path.join(app, '.claude/settings.json'), 'utf8'));
     const hookCmd = settings.hooks.PreToolUse.flatMap((h) => h.hooks).map((x) => x.command).find((c) => / hook claude$/.test(c)) || '';
-    ok(/^npx -y @abinandhmj\/fixlock@\d+(\.\d+)? hook claude$/.test(hookCmd), 'Claude Code hook installed (scoped npx: this repo has no package.json)', hookCmd);
+    ok((process.versions.bun ? /^bunx @abinandhmj\/fixlock@\d+(\.\d+)? hook claude$/ : /^npx -y @abinandhmj\/fixlock@\d+(\.\d+)? hook claude$/).test(hookCmd), 'Claude Code hook installed (scoped npx, or bunx on Bun: this repo has no package.json)', hookCmd);
 
     // 2. Abi fixes the bug and locks it, linked to Linear
     write(FILE, [

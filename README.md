@@ -50,6 +50,8 @@ Pick one. Each takes about a minute and asks no questions.
 npx @abinandhmj/fixlock quickstart       # no Node.js? pipx install fixlock && fixlock quickstart
 ```
 
+Using pnpm, Yarn or Bun? `pnpm dlx @abinandhmj/fixlock quickstart`, `yarn dlx @abinandhmj/fixlock quickstart` or `bunx @abinandhmj/fixlock quickstart`: fixlock writes your package manager's command into the hooks it sets up (Yarn Plug'n'Play and Bun-only machines included).
+
 It sets up the team, locks the past fixes it's surest about, connects your AI assistants (with pre-edit hooks for Claude Code, Cursor and Windsurf), installs the commit hooks and adds the PR check: a GitHub workflow, or the merge request job on [GitLab](https://abinandhmj.github.io/fixlock/gitlab). Then commit and push.
 
 **In VS Code or Cursor.** Install the [fixlock extension](https://marketplace.visualstudio.com/items?itemName=algotricz.fixlock), open your repository and click **Set up fixlock**.

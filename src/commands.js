@@ -60,7 +60,10 @@ async function cmdInit(args) {
   log('\nCommit .fixlock/ and the generated files above so the whole team gets them.');
   const run = cli.human(s.root());
   if (cfg.launcher === 'fixlock') log(`Every developer installs the fixlock command once:  pipx install fixlock  (or uv tool install fixlock)${hooks.git ? '  &&  fixlock install-hook' : ''}`);
-  else if (fs.existsSync(path.join(s.root(), 'package.json'))) log(`Every developer runs once:  ${cli.installedIn(s.root()) ? 'npm install' : 'npm i -D @abinandhmj/fixlock'}${hooks.git ? '  &&  npx fixlock install-hook' : ''}`);
+  else if (fs.existsSync(path.join(s.root(), 'package.json'))) {
+    const m = require('./pm').detect(s.root());
+    log(`Every developer runs once:  ${cli.installedIn(s.root()) ? require('./pm').installCommand(m) : require('./pm').addCommand(m, '@abinandhmj/fixlock')}${hooks.git ? `  &&  ${require('./pm').human(m, true, '@abinandhmj/fixlock')} install-hook` : ''}`);
+  }
   else log(`Nothing to install: hooks and assistants run fixlock through npx (Node.js 18+).${hooks.git ? `  Each developer runs once:  ${run} install-hook` : ''}`);
   log(`Find the fixes you already have:  ${run} discover`);
   log(`Lock a fix:  ${run} mark <file> <start>-<end> -m "why" --issue linear:ENG-12`);
