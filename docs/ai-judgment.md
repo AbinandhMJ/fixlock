@@ -80,6 +80,8 @@ AI reviewer: ollama qwen2.5-coder:7b (runs on this machine or network)
 
 A model that gets either wrong would mislead your reviewers, so it exits with an error. fixlock's [Local models workflow](https://github.com/AbinandhMJ/fixlock/actions/workflows/local-models.yml) runs this test weekly against several small models with real Ollama.
 
+**Which model?** In those runs, models of 4B parameters and under (qwen2.5-coder:1.5b, llama3.2:3b, gemma3:4b) often called an undone fix "preserved", and their answers changed from run to run. qwen2.5-coder:7b answered both correctly (about 30 to 40 seconds per answer on a CPU-only CI runner; much faster on a GPU). Start at 7B, prefer a code-tuned model, and run `judge-test` on yours. The review is advice either way: the lock still needs its owner's approval.
+
 ## In CI
 
 GitHub Action:
