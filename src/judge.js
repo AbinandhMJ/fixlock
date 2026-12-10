@@ -18,7 +18,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const DEFAULTS = { enabled: false, provider: 'anthropic', model: '', url: '', command: '', timeout: 60, maxLines: 400 };
-const ANSWER_SCHEMA = { type: 'object', properties: { verdict: { type: 'string', enum: ['preserved', 'broken', 'unsure'] }, explanation: { type: 'string' } }, required: ['verdict', 'explanation'] };
+const ANSWER_SCHEMA = { type: 'object', properties: { where: { type: 'string' }, verdict: { type: 'string', enum: ['preserved', 'broken', 'unsure'] }, explanation: { type: 'string' } }, required: ['where', 'verdict', 'explanation'] };
 
 /** Is this URL on this machine or a private network (no internet)? */
 function isLocalUrl(u) {
@@ -97,7 +97,10 @@ function contextOf(content, lock, L, maxLines, hint) {
   return number(from, to);
 }
 
-const QUESTION = 'Question: does the code still do what the locked lines did, so the bug stays fixed (or the feature still works)? The logic may have moved, been renamed or been rewritten; judge the behaviour, not the text.';
+// Small models tend to read the old locked lines as if they were still there. So: BEFORE and NOW are
+// labelled, the model must point at the NOW lines that still do the job ("where") before it decides,
+// and "none" there means broken.
+const QUESTION = 'Look only at NOW. Find the line numbers in NOW that still do what the BEFORE lines did, so the bug stays fixed (or the feature still works). Rewritten, renamed or moved code counts; code that is gone or does something different does not.';
 
 /** One request for several changed locks in the same file: the file's code is sent once. */
 function batchPrompt(findings, current) {
@@ -106,12 +109,12 @@ function batchPrompt(findings, current) {
     const l = f.lock;
     parts.push(`Lock ${l.id} (${l.type === 'feature' ? 'finished feature' : 'bug fix'}): ${l.title}`);
     if (l.reason && l.reason !== l.title) parts.push(`Why: ${l.reason}`);
-    parts.push('Locked lines:', '```', ...l.snippet, '```');
-    if (f.missing && f.missing.length) parts.push(`No longer in the file as written: ${f.missing.map((x) => x.trim()).join(' | ')}`);
+    parts.push('BEFORE (its locked lines, as they were):', '```', ...l.snippet, '```');
+    if (f.missing && f.missing.length) parts.push(`Not in NOW as written: ${f.missing.map((x) => x.trim()).join(' | ')}`);
     parts.push('');
   }
-  parts.push('The code now (line numbers on the left):', '```', current, '```', '', QUESTION.replace('the locked lines did', "each lock's lines did"),
-    `Answer with a JSON array only, one entry per lock: [{"id": "${findings[0].lock.id}", "verdict": "preserved" | "broken" | "unsure", "explanation": "<one or two sentences naming the lines>"}]`);
+  parts.push('NOW (the code after this change, line numbers on the left):', '```', current, '```', '', QUESTION.replace('the BEFORE lines did', "each lock's BEFORE lines did"),
+    `Answer with a JSON array only, one entry per lock: [{"id": "${findings[0].lock.id}", "where": "<NOW line numbers, or none>", "verdict": "preserved" | "broken" | "unsure", "explanation": "<one or two sentences naming the lines>"}]`);
   return parts.join('\n');
 }
 
@@ -124,23 +127,31 @@ function prompt(finding, current) {
     l.reason && l.reason !== l.title ? `Why it exists: ${l.reason}` : '',
     l.issue ? `Issue: ${l.issue}` : '',
     '',
-    'The locked lines were:',
+    'BEFORE (the locked lines, as they were before this change):',
     '```',
     ...l.snippet,
     '```',
-    finding.missing && finding.missing.length ? `These locked lines are no longer in the file as written:\n${finding.missing.map((x) => `- ${x.trim()}`).join('\n')}` : '',
     '',
-    `The file now (line numbers on the left):`,
+    `NOW (${finding.file} after this change, line numbers on the left):`,
     '```',
     current,
     '```',
+    finding.missing && finding.missing.length ? `These BEFORE lines are not in NOW as written:\n${finding.missing.map((x) => `- ${x.trim()}`).join('\n')}` : '',
     '',
     QUESTION,
-    'Answer with JSON only, no other text: {"verdict": "preserved" | "broken" | "unsure", "explanation": "<one or two sentences a reviewer can check, naming the lines>"}',
+    'Answer with JSON only, no other text: {"where": "<NOW line numbers that do it, or none>", "verdict": "preserved" if they do it | "broken" if none do | "unsure", "explanation": "<one or two sentences a reviewer can check, naming the lines>"}',
   ].filter((x) => x !== '').join('\n');
 }
 
 /** Pull {verdict, explanation} out of a model's reply. */
+/** The verdict, held to the model's own "where": no NOW line does the job means the fix is gone. */
+function consistent(j) {
+  const v = String((j && j.verdict) || '').toLowerCase();
+  const where = String((j && j.where) || '').trim().toLowerCase();
+  if (v === 'preserved' && j && 'where' in j && (!where || /^(none|n\/a|no(ne)? lines?|-|nothing|null)\.?$/.test(where))) return 'broken';
+  return v;
+}
+
 /** A reply without a reasoning model's thinking (<think>…</think>, or an unfinished <think>). */
 function stripThinking(text) {
   return String(text || '').replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, '').replace(/<(think|thinking|reasoning)>[\s\S]*$/i, '').trim();
@@ -166,7 +177,7 @@ function parseAnswer(text) {
   if (m) {
     try {
       const j = JSON.parse(m[0]);
-      const verdict = String(j.verdict || '').toLowerCase();
+      const verdict = consistent(j);
       if (VERDICTS.includes(verdict)) return { verdict, explanation: String(j.explanation || '').trim().slice(0, 600) };
     } catch { /* fall through */ }
   }
@@ -181,7 +192,7 @@ function parseMany(text, ids) {
     const arr = JSON.parse(m[0]);
     const out = {};
     for (const x of Array.isArray(arr) ? arr : []) {
-      const v = String((x && x.verdict) || '').toLowerCase();
+      const v = consistent(x);
       if (x && ids.includes(x.id) && VERDICTS.includes(v)) out[x.id] = { verdict: v, explanation: String(x.explanation || '').trim().slice(0, 600) };
     }
     return ids.every((id) => out[id]) ? out : null;

@@ -56,6 +56,10 @@ const run = (cwd, args, env) => new Promise((resolve) => {
   ok(pa('Verdict: broken.\nIt was preserved before this change.') === 'broken', '"verdict: …" wins over later words');
   ok(pa('```json\n{"verdict":"broken","explanation":"x"}\n```') === 'broken', 'JSON in a code fence');
   ok(pa('Preserved. The same check is still made.') === 'preserved', 'a plain one-word answer');
+  ok(pa('{"where": "none", "verdict": "preserved", "explanation": "looks the same"}') === 'broken', 'a model that finds no NOW line doing the job can\'t call it preserved');
+  ok(pa('{"where": "2-3", "verdict": "preserved", "explanation": "same check"}') === 'preserved', 'with the lines named, preserved stands');
+  const pr = J.prompt({ lock: { id: 'FIX-1', type: 'bug', title: 't', snippet: ['a();'] }, file: 'x.js', missing: ['a();'] }, '1: b();');
+  ok(pr.indexOf('BEFORE') < pr.indexOf('NOW') && /"where"/.test(pr) && /Look only at NOW/.test(pr), 'the prompt labels BEFORE and NOW and asks where first');
 
   /* ---------------- end to end ---------------- */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fixlock-local-'));
