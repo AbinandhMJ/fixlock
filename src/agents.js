@@ -14,8 +14,10 @@ const END = '<!-- fixlock:end -->';
 // mode "own":   fixlock owns the whole file (rules folders).
 const TOOLS = [
   { id: 'claude-code', label: 'Claude Code (CLI / VS Code / JetBrains)', repo: ['CLAUDE.md', '.claude'], home: ['.claude'], ext: ['anthropic.claude-code'], bin: ['claude'],
-    files: [{ path: 'CLAUDE.md', mode: 'block' }], note: 'A fixlock hook in .claude/settings.json also checks every Edit/Write before it happens.' },
+    files: [{ path: 'CLAUDE.md', mode: 'block' }], note: 'A fixlock hook (.claude/settings.json) also checks every edit before it happens.' },
   { id: 'codex', label: 'OpenAI Codex (CLI / IDE extension)', repo: ['AGENTS.md', '.codex'], home: ['.codex'], ext: ['openai.chatgpt'], bin: ['codex'],
+    files: [{ path: 'AGENTS.md', mode: 'block' }] },
+  { id: 'opencode', label: 'OpenCode', repo: ['opencode.json', 'opencode.jsonc', '.opencode'], home: ['.config/opencode'], bin: ['opencode'],
     files: [{ path: 'AGENTS.md', mode: 'block' }] },
   { id: 'cursor', label: 'Cursor', repo: ['.cursor', '.cursorrules'], home: ['.cursor'], bin: ['cursor'],
     files: [{ path: '.cursor/rules/fixlock.mdc', mode: 'own', front: '---\ndescription: Locked fixes and features (fixlock). Check before changing existing code.\nglobs:\nalwaysApply: true\n---\n' }] },
@@ -80,10 +82,35 @@ function isOnlyOurs(file) {
 }
 
 /* ---------------- content ---------------- */
+// Assistants load this block at the start of every session, so it costs tokens every time. By default it
+// holds the rules and an index of locked files; the details of each lock come on demand from the hook, the
+// MCP tools or `fixlock why`. "aiContext": "full" lists every lock with the lines it must keep.
+const INDEX_FILES = 40;
+
 function body(tool) {
   const cfg = s.loadConfig();
   const reg = s.loadRegistry();
   const run = cli.command(s.root());
+  if ((cfg.aiContext || 'compact') === 'full') return fullBody(tool, cfg, reg, run);
+  let md = '## Locked code (managed by fixlock; do not edit this section)\n\n';
+  md += 'Some lines here fix real bugs or hold finished features, and are locked.\n';
+  md += `- Before changing existing lines, check them: \`fixlock_check_edit\` (MCP) or \`${run} why <file>:<line>\`. Verdict block: don't change them; ask: ask the developer first; warn: mention it.\n`;
+  md += '- Don\'t rewrite, delete or "simplify" working code without telling the developer which lines and why, and waiting for a yes. Build around locked lines; never replace them with code from elsewhere.\n';
+  md += '- If the task needs a locked line changed, stop and name the lock and its owner.\n';
+  md += '- Keep diffs minimal. Commit messages: Conventional Commits (`fix: …`, `feat: …`).\n';
+  md += `- Before finishing, run \`${run} check --staged\` (or \`fixlock_check_staged\`) and report what it flags.\n`;
+  if (tool.note) md += `\n${tool.note}\n`;
+  if (!reg.locks.length) return md + '\nNothing is locked yet.\n';
+  const byFile = new Map();
+  for (const l of reg.locks) byFile.set(l.file, (byFile.get(l.file) || 0) + 1);
+  const rows = [...byFile].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  md += `\nLocked files (${reg.locks.length} lock${reg.locks.length > 1 ? 's' : ''}; details: \`${run} why <file>\`): `;
+  md += rows.slice(0, INDEX_FILES).map(([f, n]) => `\`${f}\`${n > 1 ? ` (${n})` : ''}`).join(', ');
+  if (rows.length > INDEX_FILES) md += `, and ${rows.length - INDEX_FILES} more files (\`${run} list\`)`;
+  return md + '.\n';
+}
+
+function fullBody(tool, cfg, reg, run) {
   const members = cfg.team.map((m) => `${m.name} (${m.role}${m.github ? ', @' + m.github : ''})`).join(', ');
   let md = '## Locked fixes & features — managed by fixlock (do not edit this section)\n\n';
   if (cfg.project) md += `Project: ${cfg.project}.${members ? ` Team: ${members}.` : ''}\n\n`;
@@ -143,6 +170,7 @@ function sync(cfg = s.loadConfig()) {
       if (f.legacyFile && fs.existsSync(path.join(root, f.legacyFile)) && fs.statSync(path.join(root, f.legacyFile)).isFile()) {
         writeBlock(path.join(root, f.legacyFile), content); written.push(f.legacyFile); continue;
       }
+      if (written.includes(f.path)) continue; // AGENTS.md is read by Codex, OpenCode and others: write it once
       const abs = path.join(root, f.path);
       if (f.mode === 'block') writeBlock(abs, content); else writeOwn(abs, content, f.front);
       written.push(f.path);

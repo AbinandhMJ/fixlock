@@ -51,7 +51,7 @@ npx @abinandhmj/fixlock demo      # run that yourself, in a throwaway repo
 pipx run fixlock demo             # same, without Node.js
 ```
 
-Install it with `npm i -D @abinandhmj/fixlock`, or `pipx install fixlock` for a standalone binary with no Node.js needed.
+Install it with `npm i -D @abinandhmj/fixlock` (or `pnpm add -D`, `yarn add -D`, `bun add -d`), or `pipx install fixlock` for a standalone binary with no Node.js needed.
 
 ## Start here
 

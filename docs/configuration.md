@@ -50,6 +50,15 @@ Team members can also have a `gitlab` username, a `bitbucket` nickname and a `sl
 
 Tool ids to write rules files for: `claude-code`, `codex`, `cursor`, `copilot`, `windsurf`, `gemini`, `cline`, `roo`, `continue`, `aider`, `amazonq`, `junie`. Manage with `npx fixlock tools add|remove`.
 
+## `aiContext`
+
+What the rules files hold. Assistants load them at the start of every session, so they cost tokens every time ([Token usage](token-usage.md)).
+
+| Value | Meaning |
+|---|---|
+| `"compact"` (default) | The rules and an index of locked files (up to 40, then a count). An assistant gets a lock's details when it's about to touch it: from the hook, `fixlock_check_edit` or `fixlock why`. |
+| `"full"` | Every lock, with its reason and the lines it must keep, as before 0.13. The rules grow with every lock. |
+
 ## `stableCode` (working-code guard)
 
 | Field | Default | Meaning |
@@ -116,6 +125,18 @@ How locks are compared with the current code.
 ## `tracker`
 
 See [Issue trackers](trackers.md). Tokens are never stored here.
+
+## `dependencies`
+
+A locked fix often relies on a helper: `if (!isValidAmount(x)) throw …`. A PR that rewrites `isValidAmount()` in another file leaves the locked lines alone and can still undo the fix. fixlock finds the functions and methods a change rewrites or deletes, and the locks that call them: in the lock's own file, in a file it imports, or (Go) in the same package. Reformatting or comments don't count as a rewrite.
+
+| Value | Meaning |
+|---|---|
+| `"warn"` (default) | Report it on the lock (*Depends on changed code*), don't block. |
+| `"review"` | The lock's owner approves, as for a change to the lock itself. |
+| `"off"` | Don't look. |
+
+With a [linked test](tests-and-lifecycle.md), the test decides: if it passes, the lock shows *Test passes*. Replayed over the last 150 commits of the 11 benchmark repositories, with their past fixes locked, 128 of 1,650 commits (7.8%) got a dependency warning ([`bench/deps-noise.js`](https://github.com/AbinandhMJ/fixlock/blob/main/bench/deps-noise.js)).
 
 ## `override` (emergency override)
 

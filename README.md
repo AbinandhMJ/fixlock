@@ -17,7 +17,7 @@
   <a href="https://abinandhmj.github.io/fixlock/"><img alt="docs" src="https://img.shields.io/badge/docs-abinandhmj.github.io%2Ffixlock-B8F23A?labelColor=0E1116"></a>
 </p>
 
-<p align="center"><b>Works with</b> Claude Code · Cursor · GitHub Copilot · OpenAI Codex · Gemini CLI · Windsurf · Cline · Aider · any MCP client</p>
+<p align="center"><b>Works with</b> Claude Code · Cursor · GitHub Copilot · OpenAI Codex · OpenCode · Gemini CLI · Windsurf · Cline · Aider · any MCP client · local models (Ollama, LM Studio, llama.cpp)</p>
 
 ---
 
@@ -49,6 +49,8 @@ Pick one. Each takes about a minute and asks no questions.
 ```bash
 npx @abinandhmj/fixlock quickstart       # no Node.js? pipx install fixlock && fixlock quickstart
 ```
+
+Using pnpm, Yarn or Bun? `pnpm dlx @abinandhmj/fixlock quickstart`, `yarn dlx @abinandhmj/fixlock quickstart` or `bunx @abinandhmj/fixlock quickstart`: fixlock writes your package manager's command into the hooks it sets up (Yarn Plug'n'Play and Bun-only machines included).
 
 It sets up the team, locks the past fixes it's surest about, connects your AI assistants (with pre-edit hooks for Claude Code, Cursor and Windsurf), installs the commit hooks and adds the PR check: a GitHub workflow, or the merge request job on [GitLab](https://abinandhmj.github.io/fixlock/gitlab). Then commit and push.
 
@@ -82,6 +84,7 @@ Using VS Code, Cursor or Windsurf? Install the **fixlock** extension ([guide](ht
 | Cursor | Yes: `.cursor/mcp.json` | `.cursor/rules/fixlock.mdc` | | [→](https://abinandhmj.github.io/fixlock/integrations/cursor) |
 | GitHub Copilot | Yes: `.vscode/mcp.json` | `.github/copilot-instructions.md` | | [→](https://abinandhmj.github.io/fixlock/integrations/copilot) |
 | OpenAI Codex | Yes: `~/.codex/config.toml` | `AGENTS.md` | | [→](https://abinandhmj.github.io/fixlock/integrations/codex) |
+| OpenCode | Yes: `opencode.json` | `AGENTS.md` | | [→](https://abinandhmj.github.io/fixlock/integrations/opencode) |
 | Gemini CLI | Yes: `.gemini/settings.json` | `GEMINI.md` | | |
 | Windsurf | Yes: user config | `.windsurf/rules/fixlock.md` | | |
 | Cline, Roo, Continue, Aider, Amazon Q, Junie | any MCP client | their native rules file | | [→](https://abinandhmj.github.io/fixlock/ai-tools) |
@@ -118,6 +121,9 @@ git commit -m "fix(ENG-15): handle null customer in invoice total"
 # by hand
 npx fixlock mark src/app/core/utils/date.util.ts 3-4 \
   -m "SAP B1 rejects ISO timestamps for DocDate" --title "SAP date format" --issue linear:ENG-12
+
+# a whole function, method or class
+npx fixlock mark src/cart.js --symbol Cart.checkout -m "Unverified users could check out"
 
 # can I change this line?
 npx fixlock why src/app/core/utils/date.util.ts:3

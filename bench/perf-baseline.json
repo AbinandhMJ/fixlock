@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-09",
+  "version": "0.12.0",
+  "node": "v22.23.5",
+  "cpu": "Intel(R) Xeon(R) Processor",
+  "cores": 2,
+  "repo": {
+    "files": 499,
+    "lines": 1000000,
+    "locks": 1000,
+    "languages": [
+      "js",
+      "ts",
+      "py",
+      "go"
+    ]
+  },
+  "setupMs": 8393,
+  "runs": {
+    "check (pull request, 100 files changed)": {
+      "ms": 20254,
+      "status": 1
+    },
+    "check --staged (pre-commit, 1 file staged)": {
+      "ms": 18622,
+      "status": 0
+    },
+    "status (every lock in the repo)": {
+      "ms": 12066,
+      "status": 0
+    },
+    "why <file>:<line>": {
+      "ms": 168,
+      "status": 0
+    }
+  },
+  "note": "fixlock 0.12.0 on the same benchmark, for comparison"
+}

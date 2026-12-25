@@ -22,6 +22,7 @@
   "contributes": {
     "commands": [
       { "command": "fixlock.markSelection", "title": "Lock selected lines", "category": "fixlock", "icon": "$(lock)" },
+      { "command": "fixlock.markSymbol", "title": "Lock this function, method or class", "category": "fixlock", "icon": "$(lock)" },
       { "command": "fixlock.why", "title": "Why is this line locked?", "category": "fixlock" },
       { "command": "fixlock.listLocks", "title": "Show all locks", "category": "fixlock" },
       { "command": "fixlock.discover", "title": "Find past fixes to lock (from git history)", "category": "fixlock" },
@@ -36,10 +37,12 @@
     "menus": {
       "editor/context": [
         { "command": "fixlock.markSelection", "when": "editorHasSelection && resourceScheme == file", "group": "9_fixlock@1" },
+        { "command": "fixlock.markSymbol", "when": "!editorHasSelection && resourceScheme == file", "group": "9_fixlock@1" },
         { "command": "fixlock.why", "when": "resourceScheme == file", "group": "9_fixlock@2" }
       ],
       "commandPalette": [
         { "command": "fixlock.markSelection", "when": "editorIsOpen" },
+        { "command": "fixlock.markSymbol", "when": "editorIsOpen" },
         { "command": "fixlock.why", "when": "editorIsOpen" }
       ]
     },

@@ -30,17 +30,13 @@ Call before modifying or deleting existing code.
 | `new_content` | A whole-file rewrite |
 | `repo` | Repository root (optional) |
 
-Returns a message plus `structuredContent`:
+Returns a message (the lock, its owner, why it exists, who can approve) plus a small `structuredContent`:
 
 ```json
-{
-  "verdict": "ask",
-  "file": "src/date.ts",
-  "locks": [{ "id": "FIX-001", "title": "SAP date format", "type": "bug", "owner": "abinandhmj",
-              "level": "ask", "lines": [2, 3], "removed": ["…"], "approvers": ["@abinandhmj"] }],
-  "workingCode": null
-}
+{ "verdict": "ask", "file": "src/date.ts", "locks": ["FIX-001"] }
 ```
+
+Clients may put both parts in the model's context, so both are kept short ([Token usage](../token-usage.md)).
 
 | Verdict | Meaning for the assistant |
 |---|---|
@@ -52,10 +48,10 @@ Returns a message plus `structuredContent`:
 The verdict follows the team's [policies](../team-lead-guide.md#choosing-the-rules). The lock's owner always gets `ok` for their own locks.
 
 ### `fixlock_why`
-`file`, optional `line` / `end_line`. Lists locks there with reason, owner, the lines that must stay, and whether the current developer may change them.
+`file`, optional `line` / `end_line`. Lists locks there with reason, owner, and whether the current developer may change them. With `line`, also the locked code that must stay.
 
 ### `fixlock_list`
-Every lock in the repo.
+The locks in the repo, optionally under `path` (a file or folder). With more than 30, it gives a count per file; call it again with `path` to see the locks there.
 
 ### `fixlock_check_staged`
 Runs the commit-time check on staged changes.

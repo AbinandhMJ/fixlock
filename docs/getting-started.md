@@ -24,13 +24,18 @@ About 10 minutes. You need git, a git repository, and one of: Node.js 18+ (npm) 
 
 Pick the one that fits your project. Both give you the same fixlock.
 
-**JavaScript / TypeScript project (npm)**: in your project folder:
+**JavaScript / TypeScript project**: in your project folder, with your package manager:
 
 ```bash
 npm i -D @abinandhmj/fixlock
+pnpm add -D @abinandhmj/fixlock
+yarn add -D @abinandhmj/fixlock
+bun add -d @abinandhmj/fixlock
 ```
 
-Installing it as a dev dependency gives everyone the short `npx fixlock …` command. Without installing, use `npx @abinandhmj/fixlock …`.
+Installing it as a dev dependency gives everyone a short command: `npx fixlock …`, `pnpm fixlock …`, `yarn fixlock …` or `bunx fixlock …`. Without installing: `npx @abinandhmj/fixlock …`, `pnpm dlx`, `yarn dlx` or `bunx @abinandhmj/fixlock …`. This page writes `npx fixlock`; use your own.
+
+fixlock notices which package manager the project uses (the `packageManager` field in package.json, else the lockfile) and writes that command into the hooks it sets up, so they work without npm: Yarn Plug'n'Play projects (no `node_modules`) and Bun-only machines included. fixlock also runs on the Bun runtime.
 
 **Any other project (pip, pipx or uv)**: a standalone binary, no Node.js needed:
 

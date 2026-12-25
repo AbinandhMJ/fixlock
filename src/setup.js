@@ -60,6 +60,21 @@ const TARGETS = {
     scope: 'project',
     apply: (root, cmd) => [mergeJson(path.join(root, '.gemini', 'settings.json'), 'mcpServers', { command: cmd.command, args: cmd.args })],
   },
+  opencode: {
+    label: 'OpenCode',
+    scope: 'project',
+    apply(root, cmd) {
+      // opencode.json: { "mcp": { "fixlock": { "type": "local", "command": [...] } } }
+      if (fs.existsSync(path.join(root, 'opencode.jsonc')) && !fs.existsSync(path.join(root, 'opencode.json'))) {
+        return [{ file: path.join(root, 'opencode.jsonc'), status: 'skipped', note: `has comments; add "fixlock": { "type": "local", "command": ${JSON.stringify([cmd.command, ...cmd.args])}, "enabled": true } under "mcp" by hand` }];
+      }
+      const file = path.join(root, 'opencode.json');
+      const had = readJson(file);
+      const r = mergeJson(file, 'mcp', { type: 'local', command: [cmd.command, ...cmd.args], enabled: true });
+      if (r.status === 'created') { const j = readJson(file); fs.writeFileSync(file, JSON.stringify({ $schema: 'https://opencode.ai/config.json', ...j }, null, 2) + '\n'); }
+      return [had && !had.mcp && r.status === 'unchanged' ? { ...r, status: 'updated' } : r];
+    },
+  },
   codex: {
     label: 'OpenAI Codex (CLI / IDE extension)',
     scope: 'user',

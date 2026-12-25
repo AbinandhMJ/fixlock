@@ -10,6 +10,8 @@
 //   multiline  quotes whose strings may span lines (default `)
 //   triple     """ / ''' strings                      regex   JS-style /regex/ literals
 //   template   JS-style `text ${expr}` template literals (the expressions are read as code)
+//   regexLines regex literals may span lines (Ruby's /…/x)
+//   heredoc    <<ID … ID bodies are strings ("any": every <<ID, as in shell)
 //   indent     indentation is part of the logic (Python, YAML…) → indent/dedent tokens
 //   fold       case-insensitive language (SQL, Fortran…) → words compared in lower case
 //   hashSpace  "#" starts a comment only at line start or after whitespace (shells, YAML)
@@ -80,24 +82,24 @@ const LANGS = {
   verilog: { ...C, files: ['.v', '.sv', '.svh', '.vh'] },
   proto: { ...C, files: ['.proto', '.thrift', '.prisma', '.capnp', '.avdl'] },
   cstyle: { ...C, files: ['.cls', '.trigger', '.hx', '.vala', '.gleam', '.odin', '.carbon', '.move', '.cairo', '.bal', '.cue', '.as', '.re', '.res', '.pde', '.qml', '.kt.kts'] },
-  php: { line: ['//', '#'], block: [['/*', '*/']], multiline: ['"', "'", '`'], files: ['.php', '.phtml', '.php3', '.php4', '.php5', '.phps', '.inc'], kw: kwFor('php') },
+  php: { heredoc: true, line: ['//', '#'], block: [['/*', '*/']], multiline: ['"', "'", '`'], files: ['.php', '.phtml', '.php3', '.php4', '.php5', '.phps', '.inc'], kw: kwFor('php') },
   // config / infra with C and # comments
   hcl: { line: ['#', '//'], block: [['/*', '*/']], files: ['.tf', '.tfvars', '.hcl', '.nomad', '.pkr.hcl'] },
   jsonnet: { line: ['#', '//'], block: [['/*', '*/']], files: ['.jsonnet', '.libsonnet'] },
   nix: { line: ['#'], block: [['/*', '*/']], multiline: ["''", '"'], files: ['.nix'] },
   // # comment languages
   python: { ...HASH, triple: true, indent: true, prefixes: true, files: ['.py', '.pyi', '.pyw', '.pyx', '.pxd', '.bzl', '.star', '.gd', '.mojo', '.sage', 'BUILD', 'BUILD.bazel', 'WORKSPACE', 'WORKSPACE.bazel', 'MODULE.bazel', 'SConstruct', 'SConscript', 'Tiltfile'], kw: kwFor('python') },
-  ruby: { ...HASH, block: [['=begin', '=end']], regex: true, multiline: ['"', "'", '`'], files: ['.rb', '.rake', '.gemspec', '.ru', '.podspec', '.jbuilder', '.thor', 'Gemfile', 'Rakefile', 'Podfile', 'Fastfile', 'Appfile', 'Brewfile', 'Vagrantfile', 'Guardfile', 'Capfile', 'Dangerfile', 'Berksfile'], kw: kwFor('ruby') },
+  ruby: { ...HASH, block: [['=begin', '=end']], regex: true, regexLines: true, heredoc: true, multiline: ['"', "'", '`'], files: ['.rb', '.rake', '.gemspec', '.ru', '.podspec', '.jbuilder', '.thor', 'Gemfile', 'Rakefile', 'Podfile', 'Fastfile', 'Appfile', 'Brewfile', 'Vagrantfile', 'Guardfile', 'Capfile', 'Dangerfile', 'Berksfile'], kw: kwFor('ruby') },
   crystal: { ...HASH, regex: true, multiline: ['"'], files: ['.cr'], kw: kwFor('ruby') },
   elixir: { ...HASH, triple: true, multiline: ['"'], files: ['.ex', '.exs', '.heex'], kw: kwFor('elixir') },
   julia: { ...HASH, block: [['#=', '=#', true]], triple: true, files: ['.jl'] },
   r: { ...HASH, multiline: ['"', "'"], files: ['.r', '.rmd', '.rprofile'] },
-  perl: { ...HASH, block: [['=pod', '=cut'], ['=head1', '=cut']], regex: true, multiline: ['"', "'"], files: ['.pl', '.pm', '.t', '.raku', '.rakumod', '.p6'] },
+  perl: { ...HASH, block: [['=pod', '=cut'], ['=head1', '=cut']], heredoc: true, regex: true, multiline: ['"', "'"], files: ['.pl', '.pm', '.t', '.raku', '.rakumod', '.p6'] },
   tcl: { ...HASH, hashSpace: true, files: ['.tcl', '.tk'] },
   nim: { ...HASH, block: [['#[', ']#', true]], triple: true, indent: true, files: ['.nim', '.nims', '.nimble'] },
   coffee: { ...HASH, block: [['###', '###']], triple: true, indent: true, files: ['.coffee', '.litcoffee', '.cson'] },
   powershell: { ...HASH, block: [['<#', '#>']], multiline: ['"', "'"], fold: true, files: ['.ps1', '.psm1', '.psd1'] },
-  shell: { ...HASH, hashSpace: true, multiline: ['"', "'"], files: ['.sh', '.bash', '.zsh', '.ksh', '.fish', '.bats', '.envrc', '.bashrc', '.zshrc', '.bash_profile', '.profile', '.zprofile', 'PKGBUILD', 'APKBUILD'], kw: kwFor('shell') },
+  shell: { ...HASH, hashSpace: true, heredoc: 'any', multiline: ['"', "'"], files: ['.sh', '.bash', '.zsh', '.ksh', '.fish', '.bats', '.envrc', '.bashrc', '.zshrc', '.bash_profile', '.profile', '.zprofile', 'PKGBUILD', 'APKBUILD'], kw: kwFor('shell') },
   dockerfile: { ...HASH, hashSpace: true, multiline: ['"', "'"], fold: true, files: ['Dockerfile', 'Containerfile', '.dockerfile', '.containerfile'] },
   make: { ...HASH, hashSpace: true, files: ['Makefile', 'makefile', 'GNUmakefile', '.mk', '.mak', 'Justfile', 'justfile', '.just'] },
   cmake: { ...HASH, block: [['#[[', ']]']], fold: true, files: ['CMakeLists.txt', '.cmake'] },

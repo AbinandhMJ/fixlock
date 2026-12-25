@@ -60,7 +60,10 @@ async function cmdInit(args) {
   log('\nCommit .fixlock/ and the generated files above so the whole team gets them.');
   const run = cli.human(s.root());
   if (cfg.launcher === 'fixlock') log(`Every developer installs the fixlock command once:  pipx install fixlock  (or uv tool install fixlock)${hooks.git ? '  &&  fixlock install-hook' : ''}`);
-  else if (fs.existsSync(path.join(s.root(), 'package.json'))) log(`Every developer runs once:  ${cli.installedIn(s.root()) ? 'npm install' : 'npm i -D @abinandhmj/fixlock'}${hooks.git ? '  &&  npx fixlock install-hook' : ''}`);
+  else if (fs.existsSync(path.join(s.root(), 'package.json'))) {
+    const m = require('./pm').detect(s.root());
+    log(`Every developer runs once:  ${cli.installedIn(s.root()) ? require('./pm').installCommand(m) : require('./pm').addCommand(m, '@abinandhmj/fixlock')}${hooks.git ? `  &&  ${require('./pm').human(m, true, '@abinandhmj/fixlock')} install-hook` : ''}`);
+  }
   else log(`Nothing to install: hooks and assistants run fixlock through npx (Node.js 18+).${hooks.git ? `  Each developer runs once:  ${run} install-hook` : ''}`);
   log(`Find the fixes you already have:  ${run} discover`);
   log(`Lock a fix:  ${run} mark <file> <start>-<end> -m "why" --issue linear:ENG-12`);
@@ -96,13 +99,19 @@ function cmdTeam(args) {
 /* ---------------- mark / list / remove / why ---------------- */
 async function cmdMark(args) {
   const [file, range] = args._;
-  if (!file || !range) throw new Error('Usage: fixlock mark <file> <start>[-<end>] -m "why" [--type bug|feature] [--title ".."] [--issue linear:ENG-12] [--owner github] [--test spec] [--expires YYYY-MM-DD]');
-  const [start, end = start] = range.split('-').map((n) => parseInt(n, 10));
+  const symbol = args.symbol && args.symbol !== true ? String(args.symbol) : null;
+  if (!file || (!range && !symbol) || (range && symbol)) throw new Error('Usage: fixlock mark <file> <start>[-<end>] | --symbol <name> -m "why" [--type bug|feature] [--title ".."] [--issue linear:ENG-12] [--owner github] [--test spec] [--expires YYYY-MM-DD]');
   const rel = L.repoRel(s.root(), file);
   const abs = path.join(s.root(), rel);
   if (!fs.existsSync(abs)) throw new Error(`File not found: ${file}`);
   const lines = fs.readFileSync(abs, 'utf8').split('\n');
-  if (!(start >= 1 && end <= lines.length && start <= end)) throw new Error(`Line range ${range} is outside ${rel} (1-${lines.length})`);
+  // --symbol pay | Cart.pay: lock a whole function, class or method, found by name.
+  let start; let end;
+  if (symbol) {
+    ({ start, end } = require('./symbols').findSymbol(lines.join('\n'), rel, symbol));
+    if (end - start + 1 > 400) throw new Error(`${symbol} is ${end - start + 1} lines long (${rel}:${start}-${end}). Lock the lines that hold the fix: fixlock mark ${rel} <start>-<end>`);
+  } else [start, end = start] = range.split('-').map((n) => parseInt(n, 10));
+  if (!(start >= 1 && end <= lines.length && start <= end)) throw new Error(`Line range ${range || `${start}-${end}`} is outside ${rel} (1-${lines.length})`);
   const snippet = lines.slice(start - 1, end).map((l) => l.replace(/\r$/, '')).filter((l) => !L.trivial(l));
   if (!snippet.length) throw new Error('Selected lines are all blank/braces — pick the lines that hold the fix.');
 
@@ -117,13 +126,14 @@ async function cmdMark(args) {
     file: rel, snippet, owner: owner.github || owner.name, issue: args.issue || null, test: args.test || null,
     date: new Date().toISOString().slice(0, 10),
   };
+  if (symbol) lock.symbol = symbol;
   if (args.expires) lock.expires = isoDate(args.expires);
   if (lock.test && !fs.existsSync(path.join(s.root(), L.repoRel(s.root(), lock.test)))) throw new Error(`Test file not found: ${lock.test}`);
   if (lock.test) lock.test = L.repoRel(s.root(), lock.test);
   L.withCopies(lock, lines.join('\n'));
   reg.locks.push(lock);
   s.saveRegistry(reg);
-  console.log(c.green(`✔ ${lock.id} locked`) + ` — ${rel}:${start}-${end}, owner ${team.handle(owner)}, policy ${cfg.policies[type].onEdit}/${cfg.policies[type].approval}`);
+  console.log(c.green(`✔ ${lock.id} locked`) + ` — ${symbol ? `${symbol} (${rel}:${start}-${end})` : `${rel}:${start}-${end}`}, owner ${team.handle(owner)}, policy ${cfg.policies[type].onEdit}/${cfg.policies[type].approval}`);
   syncAgentFiles(true);
   if (fs.existsSync(path.join(s.root(), '.github', 'CODEOWNERS'))) writeCodeowners(true);
   if (lock.issue && !args['no-sync']) {
@@ -138,7 +148,7 @@ function cmdList() {
   if (!reg.locks.length) return console.log('Nothing locked yet.');
   for (const l of reg.locks) {
     console.log(`${c.bold(l.id.padEnd(9))} ${l.type === 'feature' ? c.cyan('feature') : c.yellow('bug    ')}  ${l.title}`);
-    console.log(c.dim(`          ${l.file} · owner ${team.handle(team.find(cfg, l.owner)) || l.owner}${l.issue ? ' · ' + l.issue : ''}${l.test ? ' · test ' + l.test : ''}`));
+    console.log(c.dim(`          ${l.file}${l.symbol ? ` · ${l.symbol}` : ""} · owner ${team.handle(team.find(cfg, l.owner)) || l.owner}${l.issue ? ' · ' + l.issue : ''}${l.test ? ' · test ' + l.test : ''}`));
   }
 }
 
@@ -168,6 +178,11 @@ function readSmallFile(p) {
     if (!st.isFile() || st.size > 2 * 1024 * 1024) return null;
     return fs.readFileSync(fd, 'utf8');
   } catch { return null; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* closed */ } }
+}
+
+/** Where a symbol lock's function/class is now in these lines, or null when it can't be found once. */
+function symbolSpan(lock, lines) {
+  try { return require('./symbols').findSymbol(lines.join('\n'), lock.file, lock.symbol); } catch { return null; }
 }
 
 /* ---------------- test-linked locks ---------------- */
@@ -289,6 +304,9 @@ function cmdRelock(args) {
     if (args.lines) {
       [start, end = start] = String(args.lines).split('-').map((n) => parseInt(n, 10));
       if (!(start >= 1 && end <= lines.length && start <= end)) throw new Error(`--lines ${args.lines} is outside ${lock.file} (1-${lines.length})`);
+    } else if (lock.symbol && symbolSpan(lock, lines)) {
+      // A lock on a whole function/class follows it by name: after an approved change, lock all of it again.
+      ({ start, end } = symbolSpan(lock, lines));
     } else {
       const at = L.locate(lock, lines);
       if (!at.length) { skipped.push(`${lock.id}: none of its lines are left in ${lock.file}. Say where the fix is now: fixlock relock ${lock.id} --lines <start>-<end>`); continue; }
@@ -581,7 +599,30 @@ async function cmdCheck(args) {
       ? (g.git(['diff', '--cached', '--name-only', '--diff-filter=AMR']) || '').split('\n').filter(Boolean)
       : g.changedFiles(base).filter((ch) => ch.status !== 'D').map((ch) => ch.file);
   } catch { /* no base */ }
-  findings.push(...await E.lockFindings(cfg, reg, { read, good, renames, touched }));
+  // Only locks in files this change touches can be broken by it: a lock in an untouched file is as it was on
+  // the base. (--all checks every lock, e.g. to find locks already broken on the base.)
+  let only = null;
+  if (!args.all) {
+    try {
+      only = new Set();
+      const add = (out) => { for (const l of (out || '').split('\n').filter(Boolean)) for (const f of l.split('\t').slice(1)) only.add(f); };
+      if (staged) add(g.git(['diff', '--cached', '--name-status', '-M']));
+      else {
+        for (const ch of g.changedFiles(base)) { only.add(ch.file); only.add(ch.from); }
+        add(g.git(['diff', '--name-status', '-M', 'HEAD'], { allowFail: true })); // uncommitted edits when run locally
+        add(g.git(['ls-files', '--others', '--exclude-standard'], { allowFail: true }).split('\n').map((f) => `?\t${f}`).join('\n'));
+      }
+    } catch { only = null; }
+  }
+  findings.push(...await E.lockFindings(cfg, reg, { read, good, renames, touched, only }));
+  // Locks that call a function this change rewrites, in another place (src/deps.js).
+  try {
+    const changes = staged
+      ? (g.git(['diff', '--cached', '--name-status', '-M']) || '').split('\n').filter(Boolean).map((l) => { const p = l.split('\t'); return { status: p[0][0], from: p[1], file: p[2] || p[1] }; })
+      : g.changedFiles(base);
+    const seen = new Set(findings.filter((f) => f.kind === 'lock').map((f) => f.lock.id));
+    findings.push(...await E.dependencyFindings(cfg, reg, { changes, readBase: good, readHead: read, skip: seen }));
+  } catch { /* no base */ }
 
   // Rules (policy as code): changes under a rule's paths need a lead's (or its approvers') approval;
   // "aiOnly" rules only count files changed by AI-written commits (author / Co-authored-by trailers).
@@ -668,8 +709,18 @@ async function cmdCheck(args) {
 
   // AI lock judgment: advice next to each changed lock that still needs a person. Never changes the result.
   if (!staged && (args.judge || (cfg.judge || {}).enabled)) {
-    const n = await require('./judge').judgeFindings(cfg, findings, read, L, { log: (id) => { if (!args.json) console.log(c.dim(`Asking the AI reviewer about ${id}...`)); } });
-    if (n && !args.json) console.log('');
+    // Reuse answers from the last run on this PR (its comment) or this clone (.git), when nothing changed.
+    let previous = pr ? pr.previous : null;
+    if (process.env.FIXLOCK_PREVIOUS_COMMENT) { try { previous = fs.readFileSync(process.env.FIXLOCK_PREVIOUS_COMMENT, 'utf8'); } catch { /* none */ } }
+    else if (!pr) { try { previous = gl ? await hostMod.previousBody(gl) : ((await githubPr()) || {}).previous; } catch { previous = null; } }
+    const cacheFile = (g.git(['rev-parse', '--git-path', 'fixlock-ai-cache.json'], { allowFail: true }) || '').trim();
+    const J = require('./judge');
+    const r = await J.judgeFindings(cfg, findings, read, L, {
+      good, cache: J.cacheFrom(alerts.readState(previous), cacheFile ? path.resolve(cacheFile) : null),
+      log: (id) => { if (!args.json) console.log(c.dim(`Asking the AI reviewer about ${id}...`)); },
+    });
+    const reused = findings.filter((f) => f.judge && f.judge.cached).length;
+    if (r.judged && !args.json) console.log(c.dim(`AI review: ${r.requests} request(s)${reused ? `, ${reused} answer(s) reused from the last run` : ''}.\n`));
   }
 
   // Tracker: reopen the linked issue for each blocked regression.
@@ -719,10 +770,11 @@ function report(cfg, reg, findings, { base, staged, appr, strict }) {
       continue;
     }
     const owner = team.handle(team.find(cfg, f.lock.owner)) || f.lock.owner;
-    const tag = { blocked: c.red('LOCKED'), approved: c.green('APPROVED'), warn: c.yellow('WARNING'), satisfied: c.green('TEST OK'), overridden: c.yellow('OVERRIDDEN') }[f.status];
-    console.log(`${tag}  ${f.lock.id} "${f.lock.title}" (${f.lock.type}, owner ${owner}) — ${f.deleted ? 'file deleted: ' : ''}${f.file}`);
+    const tag = f.deps && f.status === 'warn' ? c.yellow('DEPENDS') : { blocked: c.red('LOCKED'), approved: c.green('APPROVED'), warn: c.yellow('WARNING'), satisfied: c.green('TEST OK'), overridden: c.yellow('OVERRIDDEN') }[f.status];
+    console.log(`${tag}  ${f.lock.id} "${f.lock.title}" (${f.lock.type}, owner ${owner}) — ${f.deleted ? 'file deleted: ' : ''}${f.lock.symbol ? `${f.lock.symbol} in ` : ''}${f.file}`);
     if (f.lock.reason && f.lock.reason !== f.lock.title) console.log(c.dim(`    why: ${f.lock.reason}`));
     if (f.note) console.log(c.dim(`    ${f.note}${f.registry ? ': the locked code would be unprotected after the merge' : ''}`));
+    if (f.deps) console.log(c.cyan(`    calls ${f.deps.map((d) => `${d.name}() in ${d.file}`).join(', ')}, which this change ${f.deps.every((d) => d.deleted) ? 'deletes' : 'rewrites'}: check the fix still holds`));
     if (f.movedTo) console.log(c.cyan(`    moved, unchanged, to ${f.movedTo.file}:${f.movedTo.lines[0]}-${f.movedTo.lines[1]}. Check it still runs there, then: fixlock relock ${f.lock.id}`));
     else for (const l of f.missing) console.log(c.dim(`    - ${l.trim()}`));
     if (f.copies) console.log(c.dim(`    this code appeared ${f.copies.expected} times in the file; only ${f.copies.found} identical copies are left`));
@@ -1078,6 +1130,29 @@ function writeCodeowners(quiet) {
   if (!quiet) console.log(c.green('✔ .github/CODEOWNERS updated'));
 }
 
+/** fixlock judge-test [--provider ollama --model qwen2.5-coder:7b --url … --offline]: try the AI reviewer. */
+async function cmdJudgeTest(args) {
+  let cfg = {};
+  try { cfg = s.loadConfig(); } catch { cfg = {}; }
+  const j = { ...(cfg.judge || {}) };
+  for (const k of ['provider', 'model', 'url', 'command']) if (args[k] && args[k] !== true) j[k] = String(args[k]);
+  if (args.offline) j.offline = true;
+  if (args.timeout) j.timeout = Number(args.timeout);
+  const J = require('./judge');
+  const where = J.whereOf({ ...J.settings(j), ...j });
+  console.log(c.bold(`AI reviewer: ${j.provider || 'anthropic'}${j.model ? ` ${j.model}` : ''}`) + c.dim(` (${where === 'local' ? 'runs on this machine or network' : 'a cloud API: code is sent to it'})`));
+  const r = await J.selfTest(j, process.env, (x) => {
+    const mark = x.got === 'error' ? c.red('✖ error') : x.ok ? c.green('✔') : c.yellow('✖');
+    console.log(`  ${mark} ${x.name}: expected ${x.expect}, got ${x.got} ${c.dim(`(${(x.ms / 1000).toFixed(1)} s)`)}`);
+    if (!x.ok) console.log(c.dim(`      ${String(x.explanation).replace(/\s+/g, ' ').slice(0, 200)}`));
+  });
+  const good = r.results.filter((x) => x.ok).length;
+  console.log(good === r.results.length
+    ? c.green(`\n✔ ${r.model} answered both correctly.`) + c.dim(' Turn it on: "judge": { "enabled": true, … } in .fixlock/config.json, or check --judge.')
+    : c.yellow(`\n${good} of ${r.results.length} right. `) + c.dim(r.results.some((x) => x.got === 'error') ? 'Fix the error above first.' : 'Its answers would mislead reviewers: try a larger or code-tuned model.'));
+  if (good !== r.results.length) process.exitCode = 1;
+}
+
 module.exports = {
   init: cmdInit, quickstart: cmdQuickstart, team: cmdTeam, mark: cmdMark, list: cmdList, remove: cmdRemove, why: cmdWhy, status: cmdStatus, check: cmdCheck, link: cmdLink, test: cmdTest, relock: cmdRelock, handover: cmdHandover, review: cmdReview,
   sync: () => syncAgentFiles(false),
@@ -1092,6 +1167,7 @@ module.exports = {
   'install-hook': () => { init.installGitHook(); console.log(c.green('✔ pre-commit warning hook installed')); },
   'install-claude-hook': () => { init.installClaudeHook(); console.log(c.green('✔ Claude Code hook added to .claude/settings.json')); },
   setup: cmdSetup,
+  'judge-test': cmdJudgeTest,
   demo: (args) => { require('./demo').run({ keep: !!args.keep, fast: !!args.fast }); },
   mcp: () => require('./mcp').serve(),
   hook: (args) => {

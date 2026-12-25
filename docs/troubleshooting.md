@@ -18,7 +18,7 @@ Ask your lead to add the email you actually commit with (`fixlock team add … -
 ## Claude Code doesn't show any fixlock prompt
 
 - `.claude/settings.json` must contain a fixlock hook command: `npx --no-install fixlock hook claude` (installed with npm), `npx -y @abinandhmj/fixlock@<version> hook claude` (not installed), or `fixlock hook claude` (installed with pip). Run `fixlock install-claude-hook` to rewrite it.
-- With `npx --no-install`, fixlock must be installed in the project (`npm i -D @abinandhmj/fixlock`); it won't download it. With `fixlock hook claude`, the `fixlock` command must be on your PATH (`pipx install fixlock`).
+- With `npx --no-install`, `pnpm exec`, `yarn` or `bunx --no-install`, fixlock must be installed in the project (`npm i -D`, `pnpm add -D`, `yarn add -D` or `bun add -d @abinandhmj/fixlock`); it won't download it. If the hooks name the wrong package manager (say, after switching from npm to Bun), run `fixlock init --yes` again: it rewrites them for the lockfile it finds. With `fixlock hook claude`, the `fixlock` command must be on your PATH (`pipx install fixlock`).
 - Restart Claude Code after changing settings.
 - You won't be prompted for locks you own, your own uncommitted work, or edits under `minLines`.
 - Test the hook by hand:

@@ -9,28 +9,22 @@ const { execFileSync } = require('child_process');
 const VERSION = require('../package.json').version;
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
-const INSTRUCTIONS = [
-  'fixlock protects bug fixes and finished features that the team has locked, and code that already works.',
-  'Before you modify or delete EXISTING lines in a file, call fixlock_check_edit with the file and the exact text you plan to replace.',
-  'If the verdict is "block", do not make that change: build around those lines and tell the developer which lock is involved.',
-  'If the verdict is "ask", explain the finding to the developer and only continue if they agree.',
-  'If the verdict is "warn", mention it in your summary. "ok" means go ahead.',
-  'Use fixlock_why to see what is locked in a file before planning a refactor.',
-].join(' ');
+// Everything here is loaded into the assistant's context every session: keep it short.
+const INSTRUCTIONS = 'fixlock guards locked bug fixes, finished features and working code. Before changing existing lines, call fixlock_check_edit. Verdict block: don\'t change them, build around them and name the lock; ask: explain and continue only if the developer agrees; warn: mention it; ok: go ahead.';
 
 const TOOLS = [
   {
     name: 'fixlock_check_edit',
     title: 'Check an edit before making it',
-    description: 'Call BEFORE modifying or deleting existing code. Says whether the change would undo a locked bug fix or feature, or rewrite code that already works, who owns it, and whether you may proceed (verdict: ok | warn | ask | block). Give either old_text + new_text (a targeted edit) or new_content (a whole-file rewrite).',
+    description: 'Call before changing or deleting existing code: may this edit go ahead? Verdict ok | warn | ask | block, with the lock and owner. Give old_text + new_text, or new_content for a whole file.',
     inputSchema: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: 'Path of the file to edit (absolute, or relative to the repo root).' },
-        old_text: { type: 'string', description: 'Exact existing text you plan to replace.' },
-        new_text: { type: 'string', description: 'Text that will replace old_text (empty to delete).' },
-        new_content: { type: 'string', description: 'Full new file content, for whole-file rewrites.' },
-        repo: { type: 'string', description: 'Repository root, if the file path is relative and the server runs elsewhere.' },
+        file: { type: 'string', description: 'File path (absolute or from the repo root).' },
+        old_text: { type: 'string', description: 'Exact text to replace.' },
+        new_text: { type: 'string', description: 'Replacement (empty to delete).' },
+        new_content: { type: 'string', description: 'Whole new file.' },
+        repo: { type: 'string', description: 'Repo root, if needed.' },
       },
       required: ['file'],
     },
@@ -39,14 +33,14 @@ const TOOLS = [
   {
     name: 'fixlock_why',
     title: 'What is locked here?',
-    description: 'Lists locked bug fixes and features in a file (optionally only on given lines): what each one protects, why it exists, its owner, and whether the current developer may change it.',
+    description: 'What is locked in a file (or on given lines): each lock, why, owner, and whether you may change it.',
     inputSchema: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: 'File path (absolute, or relative to the repo root).' },
-        line: { type: 'integer', minimum: 1, description: 'First line to check (optional).' },
-        end_line: { type: 'integer', minimum: 1, description: 'Last line to check (optional; defaults to line).' },
-        repo: { type: 'string', description: 'Repository root (optional).' },
+        file: { type: 'string', description: 'File path.' },
+        line: { type: 'integer', minimum: 1, description: 'First line (optional).' },
+        end_line: { type: 'integer', minimum: 1, description: 'Last line (optional).' },
+        repo: { type: 'string', description: 'Repo root, if needed.' },
       },
       required: ['file'],
     },
@@ -55,15 +49,15 @@ const TOOLS = [
   {
     name: 'fixlock_list',
     title: 'List all locks',
-    description: 'Lists every locked bug fix and feature in the repository with file, owner and reason. Useful before a large refactor or when porting code from another codebase.',
-    inputSchema: { type: 'object', properties: { repo: { type: 'string', description: 'Repository root (optional).' } } },
+    description: 'Locks in the repository, by file (give a folder or file to see each lock there). Use before a large refactor.',
+    inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'Only locks under this file or folder (optional).' }, repo: { type: 'string', description: 'Repo root, if needed.' } } },
     annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'fixlock_check_staged',
     title: 'Check staged changes',
-    description: 'Runs fixlock on the currently staged git changes and reports locked fixes/features that would be changed and working code that is being rewritten. Call before committing.',
-    inputSchema: { type: 'object', properties: { repo: { type: 'string', description: 'Repository root (optional).' } } },
+    description: 'Checks the staged git changes for changed locks and rewritten working code. Call before committing.',
+    inputSchema: { type: 'object', properties: { repo: { type: 'string', description: 'Repo root, if needed.' } } },
     annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   },
 ];
@@ -133,7 +127,8 @@ function checkEdit(args) {
   const r = evaluate({ file: abs, before, after, touched }, { agent: clientAgent });
   const verdict = r ? r.level : 'ok';
   const text = [VERDICT_TEXT[verdict], r ? r.reason : '', note].filter(Boolean).join('\n\n');
-  return { text, structured: { verdict, file: rel, locks: r ? r.locks : [], rule: r ? r.rule : null, workingCode: r ? r.stable : null } };
+  // The structured part reaches the model too: keep it to what a client acts on.
+  return { text, structured: { verdict, file: rel, locks: r ? (r.locks || []).map((l) => (typeof l === 'string' ? l : l.id)) : [] } };
 }
 
 function why(args) {
@@ -156,22 +151,30 @@ function why(args) {
       onEdit: pol.onEdit, approvers: team.approvers(cfg, l).map(team.handle), youMayChange: team.exempt(cfg, l, me), issue: l.issue || null,
     };
   });
-  const text = out.map((o) => `LOCKED ${o.id} "${o.title}" (${o.type}, owner ${o.owner})${o.lines ? ` lines ${o.lines[0]}-${o.lines[1]}` : ''}\n` +
-    (o.reason && o.reason !== o.title ? `   why: ${o.reason}\n` : '') +
-    `   must keep: ${o.mustKeep.map((x) => x.trim()).join(' | ')}\n` +
-    `   ${o.youMayChange ? 'the current developer may change this' : `on edit: ${o.onEdit}; PR approval from ${o.approvers.join(' or ') || 'nobody'}`}`).join('\n');
-  return { text, structured: { file: rel, locks: out } };
+  const cut = (x, n) => (x.length > n ? `${x.slice(0, n - 1)}…` : x);
+  const text = out.map((o) => `${o.id}${o.lines ? ` L${o.lines[0]}${o.lines[1] !== o.lines[0] ? `-${o.lines[1]}` : ''}` : ''} ${o.title} (${o.type}, ${o.owner}; ${o.youMayChange ? 'you may change it' : `${o.onEdit}, approval: ${o.approvers.join('/') || 'nobody'}`})` +
+    (o.reason && o.reason !== o.title ? `\n  why: ${cut(o.reason, 200)}` : '') +
+    (args.line ? `\n  keep: ${o.mustKeep.map((x) => cut(x.trim(), 120)).join(' | ')}` : '')).join('\n');
+  return { text: args.line ? text : `${text}\n(Give line/end_line to see the locked code.)`, structured: { file: rel, locks: out.map((o) => ({ id: o.id, lines: o.lines, youMayChange: o.youMayChange, onEdit: o.onEdit })) } };
 }
 
+const LIST_DETAIL = 30; // more locks than this: counts per file, and the caller narrows with "path"
+
 function list(args) {
-  enterRepo(args);
+  const root = enterRepo(args);
   const s = require('./store'); const team = require('./team');
   const cfg = s.loadConfig(); const reg = s.loadRegistry();
-  const locks = reg.locks.map((l) => ({ id: l.id, type: l.type, title: l.title, file: l.file, owner: team.handle(team.find(cfg, l.owner)) || l.owner, reason: l.reason || null, issue: l.issue || null }));
-  const text = locks.length
-    ? `${locks.length} lock(s):\n` + locks.map((l) => `- ${l.id} (${l.type}) ${l.title} — ${l.file}, owner ${l.owner}`).join('\n')
-    : 'Nothing is locked in this repository yet.';
-  return { text, structured: { locks } };
+  const under = args.path ? relFile(root, args.path).rel.replace(/\/$/, '') : '';
+  const all = reg.locks.filter((l) => !under || l.file === under || l.file.startsWith(`${under}/`));
+  const locks = all.map((l) => ({ id: l.id, type: l.type, title: l.title, file: l.file, owner: team.handle(team.find(cfg, l.owner)) || l.owner }));
+  if (!locks.length) return { text: under ? `Nothing locked under ${under}.` : 'Nothing is locked in this repository yet.', structured: { count: 0, locks: [] } };
+  if (locks.length > LIST_DETAIL) {
+    const byFile = new Map();
+    for (const l of locks) byFile.set(l.file, (byFile.get(l.file) || 0) + 1);
+    const rows = [...byFile].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return { text: `${locks.length} locks in ${rows.length} files (give "path" to see the locks in a file or folder):\n${rows.map(([f, n]) => `${f}: ${n}`).join('\n')}`, structured: { count: locks.length, files: Object.fromEntries(rows), locks: [] } };
+  }
+  return { text: `${locks.length} lock(s):\n${locks.map((l) => `${l.id} ${l.title} (${l.type}, ${l.owner}) ${l.file}`).join('\n')}`, structured: { count: locks.length, locks: locks.map((l) => ({ id: l.id, file: l.file })) } };
 }
 
 function checkStaged(args) {
@@ -183,7 +186,7 @@ function checkStaged(args) {
   let j; try { j = JSON.parse(out); } catch { return { text: `Could not run the staged check:\n${out}`, isError: true }; }
   const lines = j.findings.map((f) => f.kind === 'lock' ? `- LOCKED ${f.lock} in ${f.file}: removed ${f.missing.map((x) => x.trim()).join(' | ')} → needs approval from ${(f.approvers || []).join(' or ')}`
     : f.kind === 'stable' ? `- REWRITE ${f.msg}` : `- ${f.kind.toUpperCase()} ${f.msg || f.file}`);
-  return { text: j.findings.length ? `Staged changes affect protected code:\n${lines.join('\n')}` : 'Staged changes are clean: no locked fixes or features changed, no working code rewritten.', structured: j };
+  return { text: j.findings.length ? `Staged changes affect protected code:\n${lines.join('\n')}` : 'Staged changes are clean.', structured: { clean: !j.findings.length, findings: j.findings.map((f) => ({ kind: f.kind, lock: f.lock || null, file: f.file || null })) } };
 }
 
 const HANDLERS = { fixlock_check_edit: checkEdit, fixlock_why: why, fixlock_list: list, fixlock_check_staged: checkStaged };

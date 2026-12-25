@@ -55,10 +55,11 @@ Writes lock owners into `.github/CODEOWNERS` (inside a managed section).
 
 ## Locks
 
-### `mark <file> <start>[-<end>]`
-Lock lines.
+### `mark <file> <start>[-<end>]` · `mark <file> --symbol <name>`
+Lock lines, or a whole function, method or class by name.
 | Flag | Meaning |
 |---|---|
+| `--symbol <name>` | Lock all of `pay`, or `Cart.checkout` for a method in a class. A line added or changed anywhere inside it is a change, and `relock` takes the whole unit again after an approved change. Up to 400 lines. Works in brace languages (JS/TS, Java, C#, Go, Rust, Kotlin, Swift, PHP, C/C++…), Python and other indentation languages, and Ruby, Lua and Elixir. |
 | `-m "…"` | Why it exists |
 | `--title "…"` | Short name |
 | `--type bug\|feature` | Default `bug` |
@@ -112,6 +113,7 @@ Unlock. Only an approver of the lock can do this (`--force` overrides; CI will s
 | `--base <ref>` | Compare with this branch (default `origin/main`) |
 | `--staged` | Check staged changes only (used by the pre-commit hook; never fails) |
 | `--strict` | With `--staged`: fail when a lock is changed |
+| `--all` | Check every lock, not only those in files the change touches (finds locks already broken on the base) |
 | `--pr <n>` | PR number for approvals |
 | `--run-tests` | Run the test linked to each changed lock: a passing, unchanged test satisfies it ([details](tests-and-lifecycle.md)) |
 | `--judge` | Ask an AI model whether each changed lock's fix still works; advice only ([details](ai-judgment.md)) |

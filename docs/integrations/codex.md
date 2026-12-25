@@ -11,7 +11,7 @@ Works with the Codex CLI and the Codex IDE extension.
 In the project (once, by the team lead):
 
 ```bash
-npm i -D @abinandhmj/fixlock
+npm i -D @abinandhmj/fixlock     # or: pnpm add -D · yarn add -D · bun add -d
 npx fixlock tools add codex      # writes the AGENTS.md section
 ```
 

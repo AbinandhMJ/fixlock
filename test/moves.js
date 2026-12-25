@@ -110,6 +110,20 @@ try {
   r = fx('relock', 'FIX-001', '--file', 'package.json');
   ok(/already intact/.test(r.stdout) || /isn't in package\.json/.test(r.stdout), 'relock --file on an intact lock does not move it', r.stdout + r.stderr);
   ok(reg().locks[0].file === 'src/money/b.js', 'lock stays put');
+
+  // 7. A PR is checked against the locks in the files it touches; --all checks every lock.
+  git('add', '.'); git('commit', '-qm', 'chore: relock to b', '--allow-empty');
+  write('src/money/b.js', GUARD_FILE.replace('amount <= 0', 'amount < 0').replace('checkAmount', 'checkTotal'));
+  git('commit', '-qam', 'fix: on main, unreviewed'); // the lock is now broken on main itself
+  git('checkout', '-qb', 'unrelated');
+  write('README.md', 'docs\n'); git('add', '.'); git('commit', '-qm', 'docs: readme');
+  r = fx('check', '--base', 'main');
+  ok(r.status === 0, 'a PR that does not touch a broken lock\'s file is not blamed for it', r.stdout);
+  r = fx('check', '--base', 'main', '--all');
+  ok(r.status === 1 && /FIX-001/.test(r.stdout), '--all reports every broken lock', r.stdout);
+  write('src/money/b.js', fs.readFileSync(path.join(repo, 'src/money/b.js'), 'utf8') + '\n// note\n');
+  r = fx('check', '--base', 'main');
+  ok(r.status === 1 && /FIX-001/.test(r.stdout), 'uncommitted edits to a file count as touched when run locally', r.stdout);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

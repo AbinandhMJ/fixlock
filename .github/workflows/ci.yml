@@ -34,6 +34,30 @@ jobs:
         shell: bash
         run: npm pack --dry-run 2>&1 | tee pack.txt && ! grep -E "docs/|test/|\.vitepress" pack.txt
 
+  package-managers:
+    # npm, pnpm, Yarn 1, Yarn 4 (Plug'n'Play, no node_modules) and Bun: real installs; the Claude Code hook
+    # and the git hooks run with each one's own command. Then the main suites on the Bun runtime.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - name: pnpm, Yarn 1 and Yarn 4
+        run: |
+          npm i -g pnpm@10 yarn@1
+          npm i --prefix "$RUNNER_TEMP/yarn4" @yarnpkg/cli-dist@4
+      - name: Every package manager
+        run: node test/pm.js
+        env:
+          FIXLOCK_TEST_YARN_BERRY: ${{ runner.temp }}/yarn4/node_modules/@yarnpkg/cli-dist/bin/yarn.js
+      - name: On the Bun runtime
+        run: |
+          for t in e2e lifecycle agenthooks mcp moves symbols deps tokens; do bun "test/$t.js" || exit 1; done
+
   python-package:
     # the PyPI wheel: standalone binary, installed with pip, used on a Python repo with no Node.js on PATH
     runs-on: ubuntu-latest

@@ -64,6 +64,8 @@ CI / hooks:
   fixlock install-claude-hook          Claude Code: warn / ask / block before AI edits locked or working code
   fixlock allow <id…> [--minutes 30]   Let Cursor / Windsurf change a locked fix for a while (only a person can run it); --clear
   fixlock codeowners                   Write lock owners into .github/CODEOWNERS
+  fixlock judge-test [--provider ollama --model …] [--offline]
+                                       Try the AI reviewer (cloud or a local model) on two cases with known answers
 `;
 
 const [, , sub, ...rest] = process.argv;
